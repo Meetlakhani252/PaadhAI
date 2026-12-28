@@ -4,11 +4,18 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 function backendOrigin(request: NextRequest): string {
-  const configured = (
+  let configured = (
     process.env.NEXT_PUBLIC_API_URL ||
     process.env.NEXT_PUBLIC_API_BASE_URL ||
     "http://127.0.0.1:8000"
-  ).replace(/\/$/, "");
+  )
+    .trim()
+    .replace(/\/$/, "");
+
+  if (configured && !/^https?:\/\//i.test(configured)) {
+    const isLocal = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(configured);
+    configured = `${isLocal ? "http" : "https"}://${configured}`;
+  }
 
   // A URL that points at this Next app has no /tutor routes and returns 404.
   if (configured === request.nextUrl.origin) {
