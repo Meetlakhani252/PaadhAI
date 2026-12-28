@@ -47,11 +47,18 @@ type Ctx = { params: Promise<{ path: string[] }> };
 
 async function handle(request: NextRequest, ctx: Ctx) {
   const { path } = await ctx.params;
+  const origin = backendOrigin(request);
   try {
     return await proxy(request, path);
-  } catch {
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`[api/backend] Proxy to ${origin}/${path.join("/")} failed:`, err);
     return Response.json(
-      { detail: "Tutor API is unreachable. Check that the backend is running and NEXT_PUBLIC_API_URL points at it." },
+      {
+        detail: "Tutor API is unreachable. Check that the backend is running and NEXT_PUBLIC_API_URL points at it.",
+        target: origin,
+        error: message,
+      },
       { status: 502 }
     );
   }
