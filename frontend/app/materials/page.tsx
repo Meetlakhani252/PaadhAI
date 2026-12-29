@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   ExternalLink,
   FileText,
@@ -14,6 +14,8 @@ import {
   Share2,
   Copy,
   BookOpen,
+  Globe,
+  Lock,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -22,23 +24,21 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useSubjects } from "@/lib/demo-store";
+import { initialsOf, useProfile } from "@/lib/profile";
 import {
   DEFAULT_MATERIALS,
   StudyMaterial,
   MaterialType,
+  MaterialVisibility,
 } from "@/lib/materials-data";
-
-const STORAGE_KEY = "studystack.custom-materials.v1";
+import {
+  createMaterial,
+  deleteMaterial,
+  getMaterials,
+  updateMaterialVisibility,
+} from "@/app/actions/materials";
 
 const TYPE_CONFIG: Record<
   MaterialType,
@@ -72,11 +72,14 @@ const TYPE_CONFIG: Record<
 
 function MaterialsContent() {
   const { subjects } = useSubjects();
-  const [customMaterials, setCustomMaterials] = useState<StudyMaterial[]>([]);
+  const { profile } = useProfile();
+  const [materials, setMaterials] = useState<StudyMaterial[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedSubject, setSelectedSubject] = useState<string>("all");
   const [selectedType, setSelectedType] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [isAddOpen, setIsAddOpen] = useState(false);
+  const titleInputRef = useRef<HTMLInputElement>(null);
 
   // Form State
   const [formTitle, setFormTitle] = useState("");
@@ -86,32 +89,36 @@ function MaterialsContent() {
   const [formSubject, setFormSubject] = useState("");
   const [formTopic, setFormTopic] = useState("");
   const [formAuthor, setFormAuthor] = useState("");
+  const [formVisibility, setFormVisibility] = useState<MaterialVisibility>("public");
 
-  // Load custom materials
+  // Load materials from database (all public + current user's private)
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        setCustomMaterials(JSON.parse(raw));
+    let cancelled = false;
+    async function load() {
+      try {
+        const rows = await getMaterials();
+        if (!cancelled) {
+          setMaterials(rows);
+        }
+      } catch {
+        if (!cancelled) {
+          toast.error("Failed to load study materials.");
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
       }
-    } catch {
-      // ignore
     }
+    load();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // Save custom materials
-  const saveCustom = (updated: StudyMaterial[]) => {
-    setCustomMaterials(updated);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    } catch {
-      // ignore
-    }
-  };
-
   const allMaterials = useMemo(() => {
-    return [...customMaterials, ...DEFAULT_MATERIALS];
-  }, [customMaterials]);
+    return [...materials, ...DEFAULT_MATERIALS];
+  }, [materials]);
 
   // Distinct subjects available across active subjects and materials
   const availableSubjects = useMemo(() => {
@@ -135,48 +142,87 @@ function MaterialsContent() {
         m.subjectName.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (m.topicName && m.topicName.toLowerCase().includes(searchQuery.toLowerCase())) ||
         (m.authorOrChannel &&
-          m.authorOrChannel.toLowerCase().includes(searchQuery.toLowerCase()));
+          m.authorOrChannel.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (m.postedByName &&
+          m.postedByName.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (m.postedByUsername &&
+          m.postedByUsername.toLowerCase().includes(searchQuery.toLowerCase()));
 
       return matchSubject && matchType && matchQuery;
     });
   }, [allMaterials, selectedSubject, selectedType, searchQuery]);
 
-  const handleAddMaterial = (e: React.FormEvent) => {
+  const handleAddMaterial = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formTitle.trim() || !formUrl.trim() || !formSubject.trim()) {
       toast.error("Please fill in the title, URL, and subject.");
       return;
     }
 
-    const newMaterial: StudyMaterial = {
-      id: `custom-${Date.now()}`,
-      title: formTitle.trim(),
-      description: formDesc.trim() || "User shared study resource.",
-      type: formType,
-      url: formUrl.trim(),
-      subjectName: formSubject.trim(),
-      topicName: formTopic.trim() || undefined,
-      authorOrChannel: formAuthor.trim() || undefined,
-      isCustom: true,
-    };
+    setIsSubmitting(true);
+    try {
+      const created = await createMaterial({
+        title: formTitle.trim(),
+        description: formDesc.trim() || "User shared study resource.",
+        type: formType,
+        url: formUrl.trim(),
+        subjectName: formSubject.trim(),
+        topicName: formTopic.trim() || undefined,
+        authorOrChannel: formAuthor.trim() || undefined,
+        visibility: formVisibility,
+        authorName: profile.name || undefined,
+        authorAvatar: profile.avatar,
+      });
 
-    saveCustom([newMaterial, ...customMaterials]);
-    toast.success("Study material added to your library!");
-    setIsAddOpen(false);
+      setMaterials((prev) => [created, ...prev]);
+      toast.success(
+        formVisibility === "public"
+          ? "Public study material shared with everyone!"
+          : "Private study material saved to your library!"
+      );
 
-    // Reset Form
-    setFormTitle("");
-    setFormDesc("");
-    setFormUrl("");
-    setFormSubject("");
-    setFormTopic("");
-    setFormAuthor("");
+      // Reset Form
+      setFormTitle("");
+      setFormDesc("");
+      setFormUrl("");
+      setFormSubject("");
+      setFormTopic("");
+      setFormAuthor("");
+      setFormVisibility("public");
+    } catch {
+      toast.error("Please sign in to add study materials.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleDeleteCustom = (id: string) => {
-    const next = customMaterials.filter((m) => m.id !== id);
-    saveCustom(next);
-    toast.success("Resource removed");
+  const handleDeleteMaterial = async (id: string) => {
+    try {
+      await deleteMaterial(id);
+      setMaterials((prev) => prev.filter((m) => m.id !== id));
+      toast.success("Resource removed");
+    } catch {
+      toast.error("Failed to remove resource");
+    }
+  };
+
+  const handleToggleVisibility = async (item: StudyMaterial) => {
+    if (!item.isOwner) return;
+    const nextVisibility: MaterialVisibility =
+      item.visibility === "private" ? "public" : "private";
+    try {
+      const updated = await updateMaterialVisibility(item.id, nextVisibility);
+      setMaterials((prev) =>
+        prev.map((m) => (m.id === item.id ? updated : m))
+      );
+      toast.success(
+        nextVisibility === "public"
+          ? "Resource is now Public (visible to everyone)"
+          : "Resource is now Private (only visible to you)"
+      );
+    } catch {
+      toast.error("Failed to update visibility");
+    }
   };
 
   const copyUrl = (url: string) => {
@@ -199,7 +245,14 @@ function MaterialsContent() {
         </div>
 
         <Button
-          onClick={() => setIsAddOpen(true)}
+          type="button"
+          onClick={() => {
+            titleInputRef.current?.scrollIntoView({
+              behavior: "smooth",
+              block: "center",
+            });
+            titleInputRef.current?.focus();
+          }}
           className="rounded-full shadow-sm"
         >
           <Plus className="mr-1.5 size-4" />
@@ -271,24 +324,203 @@ function MaterialsContent() {
         </div>
       </div>
 
-      {/* Materials Grid */}
-      {filteredMaterials.length === 0 ? (
-        <div className="mt-8 rounded-3xl border border-dashed border-border bg-card p-12 text-center">
-          <BookOpen className="mx-auto size-10 text-muted-foreground/60" />
-          <h2 className="mt-3 font-display text-2xl text-foreground">
-            {searchQuery || selectedSubject !== "all" || selectedType !== "all"
-              ? "No materials match your filters"
-              : "Your library is empty"}
-          </h2>
-          <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
-            {searchQuery || selectedSubject !== "all" || selectedType !== "all"
-              ? "Try adjusting your search or filter to find what you saved."
-              : "Hit \"Add Material\" to save your first video, notes link, or cheat sheet — it lives here for good."}
-          </p>
+      {/* Materials Grid with Inline Empty Resource Card */}
+      {isLoading ? (
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3].map((n) => (
+            <div
+              key={n}
+              className="h-48 animate-pulse rounded-3xl border border-border bg-card/60"
+            />
+          ))}
         </div>
       ) : (
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredMaterials.map((item) => {
+        <>
+          {filteredMaterials.length === 0 &&
+            (searchQuery ||
+              selectedSubject !== "all" ||
+              selectedType !== "all") && (
+              <div className="mt-6 flex items-center justify-between rounded-2xl border border-dashed border-border bg-card/60 px-4 py-3 text-xs text-muted-foreground">
+                <span>
+                  No saved materials match your current search or filters.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setSelectedSubject("all");
+                    setSelectedType("all");
+                  }}
+                  className="font-medium text-primary hover:underline"
+                >
+                  Clear filters
+                </button>
+              </div>
+            )}
+
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {/* Empty Card where users enter resources according to their need */}
+            <form
+              onSubmit={handleAddMaterial}
+              className="flex flex-col justify-between rounded-3xl border-2 border-dashed border-border bg-card/60 p-5 shadow-sm transition-colors focus-within:border-primary/60 focus-within:bg-card"
+            >
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                    <Plus className="size-3" />
+                    New Resource
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    Add to library
+                  </span>
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="inline-title" className="text-xs">
+                    Resource Title
+                  </Label>
+                  <Input
+                    ref={titleInputRef}
+                    id="inline-title"
+                    placeholder="e.g. Dynamic Programming Playlist"
+                    value={formTitle}
+                    onChange={(e) => setFormTitle(e.target.value)}
+                    className="h-8 text-xs"
+                    required
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="inline-url" className="text-xs">
+                    Resource URL
+                  </Label>
+                  <Input
+                    id="inline-url"
+                    type="url"
+                    placeholder="https://youtube.com/... or https://drive.google.com/..."
+                    value={formUrl}
+                    onChange={(e) => setFormUrl(e.target.value)}
+                    className="h-8 text-xs"
+                    required
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="inline-type" className="text-xs">
+                      Type
+                    </Label>
+                    <select
+                      id="inline-type"
+                      value={formType}
+                      onChange={(e) =>
+                        setFormType(e.target.value as MaterialType)
+                      }
+                      className="flex h-8 w-full rounded-md border border-input bg-transparent px-2 py-1 text-xs shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    >
+                      <option value="video">Video</option>
+                      <option value="notes">Notes</option>
+                      <option value="cheatsheet">Cheatsheet</option>
+                      <option value="link">Link / Tool</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="inline-subject" className="text-xs">
+                      Subject
+                    </Label>
+                    <Input
+                      id="inline-subject"
+                      placeholder="e.g. Data Structures"
+                      value={formSubject}
+                      onChange={(e) => setFormSubject(e.target.value)}
+                      className="h-8 text-xs"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="inline-topic" className="text-xs">
+                      Topic (Optional)
+                    </Label>
+                    <Input
+                      id="inline-topic"
+                      placeholder="e.g. Graphs"
+                      value={formTopic}
+                      onChange={(e) => setFormTopic(e.target.value)}
+                      className="h-8 text-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="inline-author" className="text-xs">
+                      Source (Optional)
+                    </Label>
+                    <Input
+                      id="inline-author"
+                      placeholder="e.g. MIT OCW"
+                      value={formAuthor}
+                      onChange={(e) => setFormAuthor(e.target.value)}
+                      className="h-8 text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="inline-desc" className="text-xs">
+                    Description (Optional)
+                  </Label>
+                  <Textarea
+                    id="inline-desc"
+                    rows={2}
+                    placeholder="Why this resource is helpful..."
+                    value={formDesc}
+                    onChange={(e) => setFormDesc(e.target.value)}
+                    className="min-h-[52px] text-xs"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setFormVisibility("public")}
+                    className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-all ${
+                      formVisibility === "public"
+                        ? "border-primary bg-primary/10 text-foreground ring-1 ring-primary"
+                        : "border-border bg-background text-muted-foreground hover:bg-secondary/60"
+                    }`}
+                  >
+                    <Globe className="size-3.5 text-emerald-600" />
+                    Public
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFormVisibility("private")}
+                    className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-all ${
+                      formVisibility === "private"
+                        ? "border-primary bg-primary/10 text-foreground ring-1 ring-primary"
+                        : "border-border bg-background text-muted-foreground hover:bg-secondary/60"
+                    }`}
+                  >
+                    <Lock className="size-3.5 text-muted-foreground" />
+                    Private
+                  </button>
+                </div>
+              </div>
+
+              <Button
+                type="submit"
+                disabled={isSubmitting}
+                size="sm"
+                className="mt-4 w-full rounded-full"
+              >
+                {isSubmitting ? "Saving..." : "Save Resource"}
+              </Button>
+            </form>
+
+            {filteredMaterials.map((item) => {
             const config = TYPE_CONFIG[item.type];
             const Icon = config.icon;
 
@@ -299,12 +531,58 @@ function MaterialsContent() {
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${config.badgeClass}`}
-                    >
-                      <Icon className="size-3" />
-                      {config.label}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${config.badgeClass}`}
+                      >
+                        <Icon className="size-3" />
+                        {config.label}
+                      </span>
+                      {item.isOwner ? (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleVisibility(item)}
+                          title="Click to switch between Public and Private"
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-opacity hover:opacity-80 ${
+                            item.visibility === "private"
+                              ? "border-border bg-muted text-muted-foreground"
+                              : "border-emerald-500/20 bg-emerald-500/10 text-emerald-600"
+                          }`}
+                        >
+                          {item.visibility === "private" ? (
+                            <>
+                              <Lock className="size-2.5" />
+                              Private
+                            </>
+                          ) : (
+                            <>
+                              <Globe className="size-2.5" />
+                              Public
+                            </>
+                          )}
+                        </button>
+                      ) : (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                            item.visibility === "private"
+                              ? "border-border bg-muted text-muted-foreground"
+                              : "border-emerald-500/20 bg-emerald-500/10 text-emerald-600"
+                          }`}
+                        >
+                          {item.visibility === "private" ? (
+                            <>
+                              <Lock className="size-2.5" />
+                              Private
+                            </>
+                          ) : (
+                            <>
+                              <Globe className="size-2.5" />
+                              Public
+                            </>
+                          )}
+                        </span>
+                      )}
+                    </div>
 
                     <div className="flex items-center gap-1">
                       <button
@@ -314,9 +592,9 @@ function MaterialsContent() {
                       >
                         <Copy className="size-3.5" />
                       </button>
-                      {item.isCustom && (
+                      {item.isOwner && (
                         <button
-                          onClick={() => handleDeleteCustom(item.id)}
+                          onClick={() => handleDeleteMaterial(item.id)}
                           title="Delete resource"
                           className="flex size-7 items-center justify-center rounded-full text-muted-foreground opacity-60 transition-opacity hover:text-destructive hover:opacity-100"
                         >
@@ -335,7 +613,31 @@ function MaterialsContent() {
                   </p>
                 </div>
 
-                <div className="mt-5 pt-3 border-t border-border/70 flex items-center justify-between text-xs text-muted-foreground">
+                <div className="mt-4 space-y-3">
+                  {/* Posted by user (avatar + name + @username) */}
+                  <div className="flex items-center gap-2.5">
+                    <Avatar className="size-7 border border-border">
+                      {item.postedByAvatar ? (
+                        <AvatarImage
+                          src={item.postedByAvatar}
+                          alt={item.postedByName || "Student"}
+                        />
+                      ) : null}
+                      <AvatarFallback className="text-[10px] font-semibold">
+                        {initialsOf(item.postedByName || "Student")}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0 leading-tight">
+                      <p className="truncate text-xs font-medium text-foreground">
+                        {item.postedByName || "Student"}
+                      </p>
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        {item.postedByUsername || "@student"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-border/70 flex items-center justify-between text-xs text-muted-foreground">
                   <div className="truncate max-w-[160px]">
                     <span className="font-medium text-foreground">
                       {item.subjectName}
@@ -356,118 +658,14 @@ function MaterialsContent() {
                     Open
                     <ExternalLink className="size-3" />
                   </a>
+                  </div>
                 </div>
               </div>
             );
           })}
-        </div>
+          </div>
+        </>
       )}
-
-      {/* Add Material Dialog */}
-      <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="font-display text-2xl">
-              Add Study Resource
-            </DialogTitle>
-            <DialogDescription>
-              Save video lectures, lecture notes, formula sheets, or interactive links.
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleAddMaterial} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="title">Resource Title</Label>
-              <Input
-                id="title"
-                placeholder="e.g. Dynamic Programming Complete Playlist"
-                value={formTitle}
-                onChange={(e) => setFormTitle(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="url">Resource URL</Label>
-              <Input
-                id="url"
-                type="url"
-                placeholder="https://youtube.com/watch?v=... or https://drive.google.com/..."
-                value={formUrl}
-                onChange={(e) => setFormUrl(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="type">Resource Type</Label>
-                <select
-                  id="type"
-                  value={formType}
-                  onChange={(e) => setFormType(e.target.value as MaterialType)}
-                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                >
-                  <option value="video">Video Lecture</option>
-                  <option value="notes">Lecture Notes</option>
-                  <option value="cheatsheet">Cheatsheet</option>
-                  <option value="link">Interactive Tool</option>
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="subject">Subject</Label>
-                <Input
-                  id="subject"
-                  placeholder="e.g. Data Structures"
-                  value={formSubject}
-                  onChange={(e) => setFormSubject(e.target.value)}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="topic">Topic (Optional)</Label>
-                <Input
-                  id="topic"
-                  placeholder="e.g. Graph Algorithms"
-                  value={formTopic}
-                  onChange={(e) => setFormTopic(e.target.value)}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="author">Author / Channel (Optional)</Label>
-                <Input
-                  id="author"
-                  placeholder="e.g. MIT OpenCourseWare"
-                  value={formAuthor}
-                  onChange={(e) => setFormAuthor(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="desc">Description (Optional)</Label>
-              <Textarea
-                id="desc"
-                rows={2}
-                placeholder="Brief summary of why this resource is useful..."
-                value={formDesc}
-                onChange={(e) => setFormDesc(e.target.value)}
-              />
-            </div>
-
-            <DialogFooter className="pt-2">
-              <Button type="submit" className="w-full rounded-full">
-                Save to Library
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

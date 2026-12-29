@@ -3,6 +3,7 @@
 -- ==========================================
 
 -- 1. Clean up existing tables (if re-running)
+DROP TABLE IF EXISTS study_materials CASCADE;
 DROP TABLE IF EXISTS paper_questions CASCADE;
 DROP TABLE IF EXISTS papers CASCADE;
 DROP TABLE IF EXISTS doubts CASCADE;
@@ -58,6 +59,23 @@ CREATE TABLE paper_questions (
     created_at TIMESTAMPTZ DEFAULT now()
 );
 
+-- 7. Study Materials Table (public = visible to everyone, private = only owner)
+CREATE TABLE study_materials (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT,
+    type TEXT NOT NULL,
+    url TEXT NOT NULL,
+    subject_name TEXT NOT NULL,
+    topic_name TEXT,
+    author_or_channel TEXT,
+    visibility TEXT NOT NULL DEFAULT 'public',
+    author_name TEXT,
+    author_avatar TEXT,
+    created_at TIMESTAMPTZ DEFAULT now()
+);
+
 -- Indexes for performance
 CREATE INDEX idx_subjects_user_id ON subjects(user_id);
 CREATE INDEX idx_topics_subject_id ON topics(subject_id);
@@ -65,4 +83,6 @@ CREATE INDEX idx_doubts_subject_id ON doubts(subject_id);
 CREATE INDEX idx_doubts_user_id ON doubts(user_id);
 CREATE INDEX idx_papers_subject_id ON papers(subject_id);
 CREATE INDEX idx_paper_questions_paper_id ON paper_questions(paper_id);
+CREATE INDEX idx_study_materials_user_id ON study_materials(user_id);
+CREATE INDEX idx_study_materials_visibility ON study_materials(visibility);
 
