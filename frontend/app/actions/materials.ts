@@ -1,38 +1,12 @@
 "use server";
 
 import { auth, currentUser } from "@clerk/nextjs/server";
-import { sql } from "@/lib/db";
+import { withUserDb } from "@/lib/db";
 import {
   MaterialType,
   MaterialVisibility,
   StudyMaterial,
 } from "@/lib/materials-data";
-
-async function ensureTable() {
-  await sql`
-    CREATE TABLE IF NOT EXISTS study_materials (
-      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      user_id TEXT NOT NULL,
-      title TEXT NOT NULL,
-      description TEXT,
-      type TEXT NOT NULL,
-      url TEXT NOT NULL,
-      subject_name TEXT NOT NULL,
-      topic_name TEXT,
-      author_or_channel TEXT,
-      visibility TEXT NOT NULL DEFAULT 'public',
-      author_name TEXT,
-      author_avatar TEXT,
-      created_at TIMESTAMPTZ DEFAULT now()
-    )
-  `;
-  await sql`
-    ALTER TABLE study_materials ADD COLUMN IF NOT EXISTS author_name TEXT
-  `;
-  await sql`
-    ALTER TABLE study_materials ADD COLUMN IF NOT EXISTS author_avatar TEXT
-  `;
-}
 
 function toUsername(name: string): string {
   const slug = name
@@ -69,21 +43,22 @@ function mapRow(r: any, currentUserId: string | null): StudyMaterial {
 
 export async function getMaterials(): Promise<StudyMaterial[]> {
   const { userId } = await auth();
-  await ensureTable();
 
-  const rows = userId
-    ? await sql`
-        SELECT id, user_id, title, description, type, url, subject_name, topic_name, author_or_channel, visibility, author_name, author_avatar, created_at
-        FROM study_materials
-        WHERE visibility = 'public' OR user_id = ${userId}
-        ORDER BY created_at DESC
-      `
-    : await sql`
-        SELECT id, user_id, title, description, type, url, subject_name, topic_name, author_or_channel, visibility, author_name, author_avatar, created_at
-        FROM study_materials
-        WHERE visibility = 'public'
-        ORDER BY created_at DESC
-      `;
+  const rows = await withUserDb(userId, (sql) =>
+    userId
+      ? sql`
+          SELECT id, user_id, title, description, type, url, subject_name, topic_name, author_or_channel, visibility, author_name, author_avatar, created_at
+          FROM study_materials
+          WHERE visibility = 'public' OR user_id = ${userId}
+          ORDER BY created_at DESC
+        `
+      : sql`
+          SELECT id, user_id, title, description, type, url, subject_name, topic_name, author_or_channel, visibility, author_name, author_avatar, created_at
+          FROM study_materials
+          WHERE visibility = 'public'
+          ORDER BY created_at DESC
+        `
+  );
 
   return rows.map((r: any) => mapRow(r, userId));
 }
@@ -105,8 +80,6 @@ export async function createMaterial(data: {
     throw new Error("Unauthorized");
   }
 
-  await ensureTable();
-
   const user = await currentUser();
   const clerkName =
     user?.fullName ||
@@ -124,7 +97,7 @@ export async function createMaterial(data: {
   const visibilityVal: MaterialVisibility =
     data.visibility === "private" ? "private" : "public";
 
-  const rows = await sql`
+  const rows = await withUserDb(userId, (sql) => sql`
     INSERT INTO study_materials (
       user_id,
       title,
@@ -152,7 +125,7 @@ export async function createMaterial(data: {
       ${resolvedAuthorAvatar}
     )
     RETURNING id, user_id, title, description, type, url, subject_name, topic_name, author_or_channel, visibility, author_name, author_avatar, created_at
-  `;
+  `);
 
   return mapRow(rows[0], userId);
 }
@@ -169,12 +142,12 @@ export async function updateMaterialVisibility(
   const visibilityVal: MaterialVisibility =
     visibility === "private" ? "private" : "public";
 
-  const rows = await sql`
+  const rows = await withUserDb(userId, (sql) => sql`
     UPDATE study_materials
     SET visibility = ${visibilityVal}
     WHERE id = ${materialId} AND user_id = ${userId}
     RETURNING id, user_id, title, description, type, url, subject_name, topic_name, author_or_channel, visibility, author_name, author_avatar, created_at
-  `;
+  `);
 
   if (rows.length === 0) {
     throw new Error("Material not found or unauthorized");
@@ -189,8 +162,8 @@ export async function deleteMaterial(materialId: string): Promise<void> {
     throw new Error("Unauthorized");
   }
 
-  await sql`
+  await withUserDb(userId, (sql) => sql`
     DELETE FROM study_materials
     WHERE id = ${materialId} AND user_id = ${userId}
-  `;
+  `);
 }

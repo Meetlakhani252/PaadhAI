@@ -1,7 +1,7 @@
 from typing import List, Dict, Any
 import logging
 from app.services.embedding_service import embed_text
-from app.database import get_db_pool
+from app.database import get_user_db_connection
 
 logger = logging.getLogger("retrieval_service")
 
@@ -16,8 +16,7 @@ async def retrieve(user_id: str, question: str, k: int = 5) -> List[Dict[str, An
     query_embedding = await embed_text(question.strip())
     vector_str = f"[{','.join(map(str, query_embedding))}]"
 
-    pool = await get_db_pool()
-    async with pool.acquire() as conn:
+    async with get_user_db_connection(user_id) as conn:
         rows = await conn.fetch(
             """
             SELECT 

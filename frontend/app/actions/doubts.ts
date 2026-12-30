@@ -1,7 +1,7 @@
 "use server";
 
 import { auth } from "@clerk/nextjs/server";
-import { sql } from "@/lib/db";
+import { withUserDb } from "@/lib/db";
 
 export interface GroundingSource {
   title: string;
@@ -28,12 +28,12 @@ export async function getDoubtsBySubject(subjectId: string): Promise<DoubtItem[]
     throw new Error("Unauthorized");
   }
 
-  const rows = await sql`
+  const rows = await withUserDb(userId, (sql) => sql`
     SELECT id, subject_id, user_id, question_text, image_url, answer_text, created_at
     FROM doubts
     WHERE subject_id = ${subjectId} AND user_id = ${userId}
     ORDER BY created_at DESC
-  `;
+  `);
 
   return rows.map((r: any) => {
     let parsedSources: GroundingSource[] = [];
@@ -69,11 +69,11 @@ export async function getUserDailyDoubtUsage(): Promise<{ used: number; limit: n
     throw new Error("Unauthorized");
   }
 
-  const countResult = await sql`
+  const countResult = await withUserDb(userId, (sql) => sql`
     SELECT count(*)::int as count
     FROM doubts
     WHERE user_id = ${userId} AND created_at >= CURRENT_DATE
-  `;
+  `);
 
   const used = Number(countResult[0]?.count || 0);
   return { used, limit: DAILY_LIMIT };
@@ -223,11 +223,11 @@ Format equations, lists, and code clearly using clean markdown.`;
     ? `data:${data.mimeType || "image/jpeg"};base64,${data.imageBase64}`
     : null;
 
-  const rows = await sql`
+  const rows = await withUserDb(userId, (sql) => sql`
     INSERT INTO doubts (subject_id, user_id, question_text, image_url, answer_text)
     VALUES (${data.subjectId}, ${userId}, ${userQuery}, ${storedImageUrl}, ${dbStoredAnswer})
     RETURNING id, subject_id, user_id, question_text, image_url, answer_text, created_at
-  `;
+  `);
 
   const r = rows[0] as any;
   return {
@@ -245,8 +245,8 @@ export async function deleteDoubt(doubtId: string): Promise<void> {
     throw new Error("Unauthorized");
   }
 
-  await sql`
+  await withUserDb(userId, (sql) => sql`
     DELETE FROM doubts
     WHERE id = ${doubtId} AND user_id = ${userId}
-  `;
+  `);
 }

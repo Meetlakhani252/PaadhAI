@@ -1,7 +1,7 @@
 "use server";
 
 import { auth } from "@clerk/nextjs/server";
-import { sql } from "@/lib/db";
+import { withUserDb } from "@/lib/db";
 import { Subject } from "@/types";
 
 export async function getSubjects(): Promise<Subject[]> {
@@ -10,12 +10,12 @@ export async function getSubjects(): Promise<Subject[]> {
     throw new Error("Unauthorized");
   }
 
-  const rows = await sql`
+  const rows = await withUserDb(userId, (sql) => sql`
     SELECT id, user_id, name, exam_date, created_at
     FROM subjects
     WHERE user_id = ${userId}
     ORDER BY created_at DESC
-  `;
+  `);
 
   return rows.map((r: any) => ({
     ...r,
@@ -30,12 +30,12 @@ export async function getSubjectById(subjectId: string): Promise<Subject | null>
     throw new Error("Unauthorized");
   }
 
-  const rows = await sql`
+  const rows = await withUserDb(userId, (sql) => sql`
     SELECT id, user_id, name, exam_date, created_at
     FROM subjects
     WHERE id = ${subjectId} AND user_id = ${userId}
     LIMIT 1
-  `;
+  `);
 
   if (rows.length === 0) return null;
   const r = rows[0] as any;
@@ -54,11 +54,11 @@ export async function createSubject(data: { name: string; examDate?: string }): 
 
   const examDateVal = data.examDate ? data.examDate : null;
 
-  const rows = await sql`
+  const rows = await withUserDb(userId, (sql) => sql`
     INSERT INTO subjects (user_id, name, exam_date)
     VALUES (${userId}, ${data.name}, ${examDateVal})
     RETURNING id, user_id, name, exam_date, created_at
-  `;
+  `);
 
   const r = rows[0] as any;
   return {
@@ -79,12 +79,12 @@ export async function updateSubject(
 
   const examDateVal = data.examDate ? data.examDate : null;
 
-  const rows = await sql`
+  const rows = await withUserDb(userId, (sql) => sql`
     UPDATE subjects
     SET name = ${data.name}, exam_date = ${examDateVal}
     WHERE id = ${subjectId} AND user_id = ${userId}
     RETURNING id, user_id, name, exam_date, created_at
-  `;
+  `);
 
   if (rows.length === 0) throw new Error("Subject not found");
   const r = rows[0] as any;
@@ -101,9 +101,9 @@ export async function deleteSubject(subjectId: string): Promise<void> {
     throw new Error("Unauthorized");
   }
 
-  await sql`
+  await withUserDb(userId, (sql) => sql`
     DELETE FROM subjects
     WHERE id = ${subjectId} AND user_id = ${userId}
-  `;
+  `);
 }
 

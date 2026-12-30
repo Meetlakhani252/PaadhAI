@@ -5,7 +5,7 @@ from typing import AsyncGenerator, List, Dict, Any
 from app.config import settings
 from app.services.retrieval_service import retrieve
 from app.services.progress_service import grade_and_record_progress
-from app.database import get_db_pool
+from app.database import get_user_db_connection
 
 logger = logging.getLogger("tutor_service")
 
@@ -47,29 +47,27 @@ def is_generate_mode(message: str) -> bool:
 async def save_tutor_messages(user_id: str, question: str, answer: str, source_chunk_ids: List[int]):
     """Saves both user query and tutor answer into tutor_messages table."""
     try:
-        pool = await get_db_pool()
-        async with pool.acquire() as conn:
-            async with conn.transaction():
-                # Save student's question
-                await conn.execute(
-                    """
-                    INSERT INTO tutor_messages (user_id, role, content, source_chunk_ids)
-                    VALUES ($1, 'user', $2, $3)
-                    """,
-                    user_id,
-                    question,
-                    source_chunk_ids
-                )
-                # Save tutor's response
-                await conn.execute(
-                    """
-                    INSERT INTO tutor_messages (user_id, role, content, source_chunk_ids)
-                    VALUES ($1, 'assistant', $2, $3)
-                    """,
-                    user_id,
-                    answer,
-                    source_chunk_ids
-                )
+        async with get_user_db_connection(user_id) as conn:
+            # Save student's question
+            await conn.execute(
+                """
+                INSERT INTO tutor_messages (user_id, role, content, source_chunk_ids)
+                VALUES ($1, 'user', $2, $3)
+                """,
+                user_id,
+                question,
+                source_chunk_ids
+            )
+            # Save tutor's response
+            await conn.execute(
+                """
+                INSERT INTO tutor_messages (user_id, role, content, source_chunk_ids)
+                VALUES ($1, 'assistant', $2, $3)
+                """,
+                user_id,
+                answer,
+                source_chunk_ids
+            )
         logger.info(f"Saved tutor conversation for user {user_id} with {len(source_chunk_ids)} source chunk IDs")
     except Exception as e:
         logger.error(f"Failed to save tutor messages: {e}")
@@ -108,8 +106,7 @@ async def stream_tutor_response(
     # Evaluate whether the student is answering the previous check question (ANSWER mode only)
     if not generate_mode:
         try:
-            pool = await get_db_pool()
-            async with pool.acquire() as conn:
+            async with get_user_db_connection(user_id) as conn:
                 last_assistant_msg = await conn.fetchval(
                     """
                     SELECT content FROM tutor_messages 

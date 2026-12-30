@@ -5,6 +5,8 @@ const isPublicRoute = createRouteMatcher([
   "/",
   "/login(.*)",
   "/signup(.*)",
+  // Clerk webhooks authenticate via Svix signature headers.
+  "/api/webhooks(.*)",
   // Tutor calls this same-origin proxy; the FastAPI app checks the bearer token.
   "/api/backend(.*)",
 ]);

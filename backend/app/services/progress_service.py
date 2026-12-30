@@ -5,7 +5,7 @@ from typing import Optional, Dict, Any
 import httpx
 
 from app.config import settings
-from app.database import get_db_pool
+from app.database import get_user_db_connection
 
 logger = logging.getLogger("progress_service")
 
@@ -104,8 +104,7 @@ async def update_student_mastery(
         initial_score = 0
         delta_score = -5
 
-    pool = await get_db_pool()
-    async with pool.acquire() as conn:
+    async with get_user_db_connection(user_id) as conn:
         new_score = await conn.fetchval(
             """
             INSERT INTO student_progress (user_id, topic, mastery_score, last_revised)

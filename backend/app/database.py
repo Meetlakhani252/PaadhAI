@@ -1,7 +1,8 @@
 import asyncpg
 import ssl
 import logging
-from typing import Optional, Tuple
+from contextlib import asynccontextmanager
+from typing import Optional, Tuple, AsyncIterator
 from urllib.parse import urlparse, parse_qs, urlencode, urlunparse
 from app.config import settings
 
@@ -38,9 +39,19 @@ async def get_db_pool() -> asyncpg.Pool:
             dsn=clean_dsn,
             ssl=ssl_ctx,
             min_size=1,
-            max_size=10
+            max_size=10,
+            statement_cache_size=0
         )
     return _pool
+
+@asynccontextmanager
+async def get_user_db_connection(user_id: str) -> AsyncIterator[asyncpg.Connection]:
+    """Acquire a pooled connection inside a transaction with app.user_id set for RLS."""
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await conn.execute("SELECT set_config('app.user_id', $1, true)", user_id or "")
+            yield conn
 
 async def close_db_pool():
     global _pool

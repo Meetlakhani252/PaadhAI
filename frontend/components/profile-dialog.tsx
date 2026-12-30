@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Camera, Trash2 } from "lucide-react";
+import { useClerk } from "@clerk/nextjs";
+import { Camera, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -24,6 +25,7 @@ export function ProfileDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { openUserProfile } = useClerk();
   const { profile, updateProfile } = useProfile();
   const [name, setName] = useState("");
   const [avatar, setAvatar] = useState<string | null>(null);
@@ -123,9 +125,21 @@ export function ProfileDialog({
           />
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="flex-col gap-2 sm:flex-col">
           <Button type="button" className="w-full rounded-full" onClick={save}>
             Save profile
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full rounded-full"
+            onClick={() => {
+              onOpenChange(false);
+              openUserProfile();
+            }}
+          >
+            <ShieldCheck className="size-4" />
+            Account security & 2FA
           </Button>
         </DialogFooter>
       </DialogContent>
