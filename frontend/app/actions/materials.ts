@@ -49,13 +49,13 @@ export async function getMaterials(): Promise<StudyMaterial[]> {
       ? sql`
           SELECT id, user_id, title, description, type, url, subject_name, topic_name, author_or_channel, visibility, author_name, author_avatar, created_at
           FROM study_materials
-          WHERE visibility = 'public' OR user_id = ${userId}
+          WHERE deleted_at IS NULL AND (visibility = 'public' OR user_id = ${userId})
           ORDER BY created_at DESC
         `
       : sql`
           SELECT id, user_id, title, description, type, url, subject_name, topic_name, author_or_channel, visibility, author_name, author_avatar, created_at
           FROM study_materials
-          WHERE visibility = 'public'
+          WHERE deleted_at IS NULL AND visibility = 'public'
           ORDER BY created_at DESC
         `
   );
@@ -145,7 +145,7 @@ export async function updateMaterialVisibility(
   const rows = await withUserDb(userId, (sql) => sql`
     UPDATE study_materials
     SET visibility = ${visibilityVal}
-    WHERE id = ${materialId} AND user_id = ${userId}
+    WHERE id = ${materialId} AND user_id = ${userId} AND deleted_at IS NULL
     RETURNING id, user_id, title, description, type, url, subject_name, topic_name, author_or_channel, visibility, author_name, author_avatar, created_at
   `);
 
@@ -163,7 +163,21 @@ export async function deleteMaterial(materialId: string): Promise<void> {
   }
 
   await withUserDb(userId, (sql) => sql`
-    DELETE FROM study_materials
+    UPDATE study_materials
+    SET deleted_at = now()
+    WHERE id = ${materialId} AND user_id = ${userId} AND deleted_at IS NULL
+  `);
+}
+
+export async function restoreMaterial(materialId: string): Promise<void> {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  await withUserDb(userId, (sql) => sql`
+    UPDATE study_materials
+    SET deleted_at = NULL
     WHERE id = ${materialId} AND user_id = ${userId}
   `);
 }

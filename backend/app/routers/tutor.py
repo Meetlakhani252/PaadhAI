@@ -222,7 +222,7 @@ async def get_user_documents(user_id: str = Depends(get_authenticated_user_id)):
                 COUNT(c.id)::int AS chunk_count
             FROM documents d
             LEFT JOIN chunks c ON c.document_id = d.id
-            WHERE d.user_id = $1
+            WHERE d.user_id = $1 AND d.deleted_at IS NULL
             GROUP BY d.id, d.title, d.created_at
             ORDER BY d.created_at DESC
             """,
@@ -240,10 +240,10 @@ async def get_user_documents(user_id: str = Depends(get_authenticated_user_id)):
 
 @router.delete("/documents/{document_id}")
 async def delete_user_document(document_id: int, user_id: str = Depends(get_authenticated_user_id)):
-    """Deletes a document and its cascaded chunks, only if it belongs to the user."""
+    """Soft-deletes a document, only if it belongs to the user."""
     async with get_user_db_connection(user_id) as conn:
         deleted_id = await conn.fetchval(
-            "DELETE FROM documents WHERE id = $1 AND user_id = $2 RETURNING id",
+            "UPDATE documents SET deleted_at = now() WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL RETURNING id",
             document_id,
             user_id
         )
@@ -253,6 +253,22 @@ async def delete_user_document(document_id: int, user_id: str = Depends(get_auth
             detail="Document not found or unauthorized"
         )
     return {"status": "deleted", "document_id": document_id}
+
+@router.post("/documents/{document_id}/restore")
+async def restore_user_document(document_id: int, user_id: str = Depends(get_authenticated_user_id)):
+    """Restores a soft-deleted document, only if it belongs to the user."""
+    async with get_user_db_connection(user_id) as conn:
+        restored_id = await conn.fetchval(
+            "UPDATE documents SET deleted_at = NULL WHERE id = $1 AND user_id = $2 RETURNING id",
+            document_id,
+            user_id
+        )
+    if not restored_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found or unauthorized"
+        )
+    return {"status": "restored", "document_id": document_id}
 
 @router.get("/progress")
 async def get_student_progress(user_id: str = Depends(get_authenticated_user_id)):

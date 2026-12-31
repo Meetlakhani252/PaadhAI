@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
@@ -43,10 +44,15 @@ function AddSubjectForm() {
   const [name, setName] = useState("");
   const [examDate, setExamDate] = useState("");
   const [topics, setTopics] = useState("");
+  const [nameError, setNameError] = useState<string | null>(null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim()) {
+      setNameError("Please enter a subject name.");
+      return;
+    }
+    setNameError(null);
     await addSubject({
       name,
       examDate: examDate || null,
@@ -61,6 +67,7 @@ function AddSubjectForm() {
   return (
     <form
       onSubmit={submit}
+      noValidate
       className="rounded-3xl border border-border bg-card p-6 shadow-sm"
     >
       <h2 className="font-display text-xl tracking-tight text-foreground">
@@ -74,9 +81,15 @@ function AddSubjectForm() {
             id="subject-name"
             placeholder="e.g. Data Structures"
             value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
+            onChange={(e) => {
+              setName(e.target.value);
+              if (nameError) setNameError(null);
+            }}
+            aria-invalid={Boolean(nameError)}
+            aria-describedby={nameError ? "subject-name-error" : undefined}
+            className={nameError ? "border-destructive focus-visible:ring-destructive" : undefined}
           />
+          <FormError id="subject-name-error" message={nameError} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="subject-exam">
@@ -181,33 +194,46 @@ function TopicRow({
 function AddTopicRow({ subjectId }: { subjectId: string }) {
   const { addTopic } = useSubjects();
   const [title, setTitle] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim()) {
+      setError("Please enter a topic title.");
+      return;
+    }
+    setError(null);
     await addTopic(subjectId, title);
     setTitle("");
   };
 
   return (
-    <form onSubmit={submit} className="flex items-center gap-2 px-2 pt-1">
-      <Input
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        placeholder="Add a topic…"
-        aria-label="New topic"
-        className="h-8 rounded-full bg-secondary/60 text-sm"
-      />
-      <Button
-        type="submit"
-        size="icon"
-        variant="ghost"
-        aria-label="Add topic"
-        className="size-8 shrink-0 rounded-full"
-      >
-        <Plus className="size-4" />
-      </Button>
-    </form>
+    <div className="space-y-1 px-2 pt-1">
+      <form onSubmit={submit} noValidate className="flex items-center gap-2">
+        <Input
+          value={title}
+          onChange={(e) => {
+            setTitle(e.target.value);
+            if (error) setError(null);
+          }}
+          placeholder="Add a topic…"
+          aria-label="New topic"
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? `topic-error-${subjectId}` : undefined}
+          className={`h-8 rounded-full bg-secondary/60 text-sm ${error ? "border-destructive focus-visible:ring-destructive" : ""}`}
+        />
+        <Button
+          type="submit"
+          size="icon"
+          variant="ghost"
+          aria-label="Add topic"
+          className="size-8 shrink-0 rounded-full"
+        >
+          <Plus className="size-4" />
+        </Button>
+      </form>
+      <FormError id={`topic-error-${subjectId}`} message={error} />
+    </div>
   );
 }
 
@@ -279,7 +305,6 @@ function SubjectsContent() {
                       aria-label={`Remove ${subject.name}`}
                       onClick={() => {
                         removeSubject(subject.id);
-                        toast.success(`${subject.name} removed`);
                       }}
                       className="size-8 shrink-0 rounded-full text-muted-foreground hover:text-foreground"
                     >

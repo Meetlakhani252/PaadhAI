@@ -13,7 +13,7 @@ export async function getSubjects(): Promise<Subject[]> {
   const rows = await withUserDb(userId, (sql) => sql`
     SELECT id, user_id, name, exam_date, created_at
     FROM subjects
-    WHERE user_id = ${userId}
+    WHERE user_id = ${userId} AND deleted_at IS NULL
     ORDER BY created_at DESC
   `);
 
@@ -33,7 +33,7 @@ export async function getSubjectById(subjectId: string): Promise<Subject | null>
   const rows = await withUserDb(userId, (sql) => sql`
     SELECT id, user_id, name, exam_date, created_at
     FROM subjects
-    WHERE id = ${subjectId} AND user_id = ${userId}
+    WHERE id = ${subjectId} AND user_id = ${userId} AND deleted_at IS NULL
     LIMIT 1
   `);
 
@@ -82,7 +82,7 @@ export async function updateSubject(
   const rows = await withUserDb(userId, (sql) => sql`
     UPDATE subjects
     SET name = ${data.name}, exam_date = ${examDateVal}
-    WHERE id = ${subjectId} AND user_id = ${userId}
+    WHERE id = ${subjectId} AND user_id = ${userId} AND deleted_at IS NULL
     RETURNING id, user_id, name, exam_date, created_at
   `);
 
@@ -102,7 +102,21 @@ export async function deleteSubject(subjectId: string): Promise<void> {
   }
 
   await withUserDb(userId, (sql) => sql`
-    DELETE FROM subjects
+    UPDATE subjects
+    SET deleted_at = now()
+    WHERE id = ${subjectId} AND user_id = ${userId} AND deleted_at IS NULL
+  `);
+}
+
+export async function restoreSubject(subjectId: string): Promise<void> {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  await withUserDb(userId, (sql) => sql`
+    UPDATE subjects
+    SET deleted_at = NULL
     WHERE id = ${subjectId} AND user_id = ${userId}
   `);
 }

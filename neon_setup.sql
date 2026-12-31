@@ -16,7 +16,8 @@ CREATE TABLE subjects (
     user_id TEXT NOT NULL,
     name TEXT NOT NULL,
     exam_date DATE,
-    created_at TIMESTAMPTZ DEFAULT now()
+    created_at TIMESTAMPTZ DEFAULT now(),
+    deleted_at TIMESTAMPTZ DEFAULT NULL
 );
 
 -- 3. Topics Table
@@ -26,7 +27,8 @@ CREATE TABLE topics (
     title TEXT NOT NULL,
     status TEXT DEFAULT 'Not Started',
     is_weak BOOLEAN DEFAULT false,
-    created_at TIMESTAMPTZ DEFAULT now()
+    created_at TIMESTAMPTZ DEFAULT now(),
+    deleted_at TIMESTAMPTZ DEFAULT NULL
 );
 
 -- 4. Doubts Table
@@ -37,7 +39,8 @@ CREATE TABLE doubts (
     question_text TEXT NOT NULL,
     image_url TEXT,
     answer_text TEXT,
-    created_at TIMESTAMPTZ DEFAULT now()
+    created_at TIMESTAMPTZ DEFAULT now(),
+    deleted_at TIMESTAMPTZ DEFAULT NULL
 );
 
 -- 5. Papers Table
@@ -46,7 +49,8 @@ CREATE TABLE papers (
     subject_id UUID REFERENCES subjects(id) ON DELETE CASCADE,
     year INTEGER NOT NULL,
     file_url TEXT NOT NULL,
-    uploaded_at TIMESTAMPTZ DEFAULT now()
+    uploaded_at TIMESTAMPTZ DEFAULT now(),
+    deleted_at TIMESTAMPTZ DEFAULT NULL
 );
 
 -- 6. Paper Questions Table
@@ -73,7 +77,8 @@ CREATE TABLE study_materials (
     visibility TEXT NOT NULL DEFAULT 'public',
     author_name TEXT,
     author_avatar TEXT,
-    created_at TIMESTAMPTZ DEFAULT now()
+    created_at TIMESTAMPTZ DEFAULT now(),
+    deleted_at TIMESTAMPTZ DEFAULT NULL
 );
 
 -- Indexes for performance

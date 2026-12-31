@@ -32,7 +32,7 @@ export async function getPapersBySubject(subjectId: string): Promise<PaperItem[]
   if (!userId) throw new Error("Unauthorized");
 
   const rows = await withUserDb(userId, async (sql) => {
-    const subCheck = await sql`SELECT id FROM subjects WHERE id = ${subjectId} AND user_id = ${userId}`;
+    const subCheck = await sql`SELECT id FROM subjects WHERE id = ${subjectId} AND user_id = ${userId} AND deleted_at IS NULL`;
     if (subCheck.length === 0) throw new Error("Subject not found or unauthorized");
 
     return sql`
@@ -45,7 +45,7 @@ export async function getPapersBySubject(subjectId: string): Promise<PaperItem[]
         COUNT(pq.id)::int as question_count
       FROM papers p
       LEFT JOIN paper_questions pq ON p.id = pq.paper_id
-      WHERE p.subject_id = ${subjectId}
+      WHERE p.subject_id = ${subjectId} AND p.deleted_at IS NULL
       GROUP BY p.id
       ORDER BY p.year DESC, p.uploaded_at DESC
     `;
@@ -66,11 +66,11 @@ export async function getSubjectPaperAnalysis(subjectId: string): Promise<PaperA
   if (!userId) throw new Error("Unauthorized");
 
   const { totalPapers, rows } = await withUserDb(userId, async (sql) => {
-    const subCheck = await sql`SELECT id FROM subjects WHERE id = ${subjectId} AND user_id = ${userId}`;
+    const subCheck = await sql`SELECT id FROM subjects WHERE id = ${subjectId} AND user_id = ${userId} AND deleted_at IS NULL`;
     if (subCheck.length === 0) throw new Error("Subject not found or unauthorized");
 
     const paperCountResult = await sql`
-      SELECT COUNT(*)::int as count FROM papers WHERE subject_id = ${subjectId}
+      SELECT COUNT(*)::int as count FROM papers WHERE subject_id = ${subjectId} AND deleted_at IS NULL
     `;
     const count = Number(paperCountResult[0]?.count || 0);
     if (count === 0) {
@@ -85,7 +85,7 @@ export async function getSubjectPaperAnalysis(subjectId: string): Promise<PaperA
       FROM paper_questions pq
       JOIN papers p ON pq.paper_id = p.id
       LEFT JOIN topics t ON pq.matched_topic_id = t.id
-      WHERE p.subject_id = ${subjectId}
+      WHERE p.subject_id = ${subjectId} AND p.deleted_at IS NULL
     `;
     return { totalPapers: count, rows: questionRows as Record<string, any>[] };
   });
@@ -265,7 +265,21 @@ export async function deletePaper(paperId: string): Promise<void> {
   if (!userId) throw new Error("Unauthorized");
 
   await withUserDb(userId, (sql) => sql`
-    DELETE FROM papers
+    UPDATE papers
+    SET deleted_at = now()
+    WHERE id = ${paperId}
+      AND deleted_at IS NULL
+      AND subject_id IN (SELECT id FROM subjects WHERE user_id = ${userId})
+  `);
+}
+
+export async function restorePaper(paperId: string): Promise<void> {
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
+
+  await withUserDb(userId, (sql) => sql`
+    UPDATE papers
+    SET deleted_at = NULL
     WHERE id = ${paperId}
       AND subject_id IN (SELECT id FROM subjects WHERE user_id = ${userId})
   `);

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
-import { Toaster } from "sonner";
 import { ProfileProvider } from "@/lib/profile";
+import { ThemeProvider, ThemedToaster } from "@/components/theme-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -22,10 +22,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           />
         </head>
         <body className="min-h-full flex flex-col font-sans" suppressHydrationWarning>
-          <ProfileProvider>
-            {children}
-            <Toaster richColors position="top-right" />
-          </ProfileProvider>
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="system"
+            enableSystem
+            disableTransitionOnChange
+          >
+            <ProfileProvider>
+              {children}
+              <ThemedToaster />
+            </ProfileProvider>
+          </ThemeProvider>
         </body>
       </html>
     </ClerkProvider>

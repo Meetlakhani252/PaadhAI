@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-error";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { StudyLayout } from "@/components/study-layout";
@@ -27,6 +28,7 @@ function DoubtsContent() {
   const [doubts, setDoubts] = useState<DoubtItem[]>([]);
   const [question, setQuestion] = useState("");
   const [enableWebSearch, setEnableWebSearch] = useState(true);
+  const [formError, setFormError] = useState<string | null>(null);
   const [isSolving, setIsSolving] = useState(false);
   const [isLoadingDoubts, setIsLoadingDoubts] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -61,10 +63,15 @@ function DoubtsContent() {
 
   const handleAsk = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!question.trim() || !selectedSubjectId) {
-      if (!selectedSubjectId) toast.error("Please select or create a subject first");
+    if (!selectedSubjectId) {
+      setFormError("Please select or create a subject first.");
       return;
     }
+    if (!question.trim() && !imageFile) {
+      setFormError("Please enter your question or attach a question image.");
+      return;
+    }
+    setFormError(null);
 
     try {
       setIsSolving(true);
@@ -151,6 +158,7 @@ function DoubtsContent() {
       {/* Input Box */}
       <form
         onSubmit={handleAsk}
+        noValidate
         className="rounded-3xl border border-border bg-card p-6 shadow-sm"
       >
         <div className="flex items-center justify-between pb-3 border-b border-border/70">
@@ -177,10 +185,16 @@ function DoubtsContent() {
             rows={3}
             placeholder="e.g. What is the latest release date of Python 3.13, or explain how Dijkstra's algorithm operates with a priority queue step-by-step..."
             value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            required
+            onChange={(e) => {
+              setQuestion(e.target.value);
+              if (formError) setFormError(null);
+            }}
+            aria-invalid={Boolean(formError)}
+            aria-describedby={formError ? "doubt-form-error" : undefined}
+            className={formError ? "border-destructive focus-visible:ring-destructive" : undefined}
             disabled={isSolving}
           />
+          <FormError id="doubt-form-error" message={formError} />
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <div>
@@ -217,7 +231,7 @@ function DoubtsContent() {
 
             <Button
               type="submit"
-              disabled={isSolving || !question.trim()}
+              disabled={isSolving}
               className="rounded-full"
             >
               {isSolving ? (

@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { initialsOf, useProfile } from "@/lib/profile";
@@ -29,17 +30,30 @@ export function ProfileDialog({
   const { profile, updateProfile } = useProfile();
   const [name, setName] = useState("");
   const [avatar, setAvatar] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (open) {
       setName(profile.name);
       setAvatar(profile.avatar);
+      setNameError(null);
+      setAvatarError(null);
     }
   }, [open, profile]);
 
   const onFile = (file: File | undefined) => {
     if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setAvatarError("Please select a valid image file.");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setAvatarError("Image must be 2 MB or smaller.");
+      return;
+    }
+    setAvatarError(null);
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") setAvatar(reader.result);
@@ -48,6 +62,11 @@ export function ProfileDialog({
   };
 
   const save = () => {
+    if (!name.trim()) {
+      setNameError("Display name cannot be empty.");
+      return;
+    }
+    setNameError(null);
     updateProfile({ name: name.trim(), avatar });
     toast.success("Profile updated");
     onOpenChange(false);
@@ -110,6 +129,7 @@ export function ProfileDialog({
               </Button>
             )}
           </div>
+          <FormError id="profile-avatar-error" message={avatarError} />
         </div>
 
         <div className="space-y-2">
@@ -118,11 +138,18 @@ export function ProfileDialog({
             id="profile-name"
             placeholder="Your name"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value);
+              if (nameError) setNameError(null);
+            }}
+            aria-invalid={Boolean(nameError)}
+            aria-describedby={nameError ? "profile-name-error" : undefined}
+            className={nameError ? "border-destructive focus-visible:ring-destructive" : undefined}
             onKeyDown={(e) => {
               if (e.key === "Enter") save();
             }}
           />
+          <FormError id="profile-name-error" message={nameError} />
         </div>
 
         <DialogFooter className="flex-col gap-2 sm:flex-col">

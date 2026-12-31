@@ -9,13 +9,15 @@ import {
   type ReactNode,
 } from "react";
 import { useAuth } from "@clerk/nextjs";
-import { getSubjects, createSubject, deleteSubject } from "@/app/actions/subjects";
+import { toast } from "sonner";
+import { getSubjects, createSubject, deleteSubject, restoreSubject } from "@/app/actions/subjects";
 import {
   getTopicsBySubject,
   addTopics,
   updateTopicStatus,
   toggleTopicWeak as dbToggleTopicWeak,
   deleteTopic,
+  restoreTopic,
 } from "@/app/actions/topics";
 
 export type TopicStatus = "not_started" | "in_progress" | "done";
@@ -245,14 +247,46 @@ export function SubjectsProvider({ children }: { children: ReactNode }) {
   };
 
   const removeSubject = async (subjectId: string) => {
+    const index = subjects.findIndex((s) => s.id === subjectId);
+    const removed = index >= 0 ? subjects[index] : null;
+    if (!removed) return;
+
     setSubjects((prev) => prev.filter((s) => s.id !== subjectId));
+
     if (isSignedIn) {
       try {
         await deleteSubject(subjectId);
       } catch {
+        toast.error(`Failed to remove ${removed.name}`);
         await loadFromBackend();
+        return;
       }
     }
+
+    toast.success(`${removed.name} removed`, {
+      action: {
+        label: "Undo",
+        onClick: async () => {
+          setSubjects((prev) => {
+            if (prev.some((s) => s.id === removed.id)) return prev;
+            const next = [...prev];
+            next.splice(Math.min(index, next.length), 0, removed);
+            return next;
+          });
+          if (isSignedIn) {
+            try {
+              await restoreSubject(subjectId);
+              toast.success(`${removed.name} restored`);
+            } catch {
+              toast.error(`Failed to restore ${removed.name}`);
+              await loadFromBackend();
+            }
+          } else {
+            toast.success(`${removed.name} restored`);
+          }
+        },
+      },
+    });
   };
 
   const addTopic = async (subjectId: string, title: string) => {
@@ -297,12 +331,18 @@ export function SubjectsProvider({ children }: { children: ReactNode }) {
           );
         }
       } catch {
+        toast.error("Failed to add topic");
         await loadFromBackend();
       }
     }
   };
 
   const removeTopic = async (subjectId: string, topicId: string) => {
+    const parent = subjects.find((s) => s.id === subjectId);
+    const topicIndex = parent ? parent.topics.findIndex((t) => t.id === topicId) : -1;
+    const removed = parent && topicIndex >= 0 ? parent.topics[topicIndex] : null;
+    if (!removed) return;
+
     setSubjects((prev) =>
       prev.map((s) =>
         s.id === subjectId ? { ...s, topics: s.topics.filter((t) => t.id !== topicId) } : s,
@@ -313,9 +353,39 @@ export function SubjectsProvider({ children }: { children: ReactNode }) {
       try {
         await deleteTopic(topicId);
       } catch {
+        toast.error(`Failed to remove "${removed.title}"`);
         await loadFromBackend();
+        return;
       }
     }
+
+    toast.success(`Removed "${removed.title}"`, {
+      action: {
+        label: "Undo",
+        onClick: async () => {
+          setSubjects((prev) =>
+            prev.map((s) => {
+              if (s.id !== subjectId) return s;
+              if (s.topics.some((t) => t.id === removed.id)) return s;
+              const nextTopics = [...s.topics];
+              nextTopics.splice(Math.min(topicIndex, nextTopics.length), 0, removed);
+              return { ...s, topics: nextTopics };
+            }),
+          );
+          if (isSignedIn) {
+            try {
+              await restoreTopic(topicId);
+              toast.success(`Restored "${removed.title}"`);
+            } catch {
+              toast.error(`Failed to restore "${removed.title}"`);
+              await loadFromBackend();
+            }
+          } else {
+            toast.success(`Restored "${removed.title}"`);
+          }
+        },
+      },
+    });
   };
 
   const cycleTopicStatus = async (subjectId: string, topicId: string) => {

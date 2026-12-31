@@ -31,6 +31,7 @@ import { toast } from "sonner";
 
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { StudyLayout } from "@/components/study-layout";
@@ -63,6 +64,7 @@ function BentoDashboardContent() {
   const [quickQuestion, setQuickQuestion] = useState("");
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>("");
   const [isAskingDoubt, setIsAskingDoubt] = useState(false);
+  const [quickDoubtError, setQuickDoubtError] = useState<string | null>(null);
 
   const firstName = profile.name.trim().split(/\s+/)[0];
 
@@ -111,13 +113,16 @@ function BentoDashboardContent() {
   // Quick Ask Doubt Handler
   const handleQuickAskDoubt = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!quickQuestion.trim()) return;
-
     const targetSubId = selectedSubjectId || (subjects[0] ? subjects[0].id : "");
     if (!targetSubId) {
-      toast.error("Please add a subject first before asking doubts.");
+      setQuickDoubtError("Please add a subject first before asking doubts.");
       return;
     }
+    if (!quickQuestion.trim()) {
+      setQuickDoubtError("Please enter a question to ask.");
+      return;
+    }
+    setQuickDoubtError(null);
 
     try {
       setIsAskingDoubt(true);
@@ -530,7 +535,7 @@ function BentoDashboardContent() {
                 Stuck on a tricky concept or exam derivation? Ask here for an instant step-by-step breakdown.
               </p>
 
-              <form onSubmit={handleQuickAskDoubt} className="mt-4 space-y-3">
+              <form onSubmit={handleQuickAskDoubt} noValidate className="mt-4 space-y-3">
                 {subjects.length > 1 && (
                   <div>
                     <select
@@ -547,21 +552,30 @@ function BentoDashboardContent() {
                   </div>
                 )}
 
-                <div className="relative">
-                  <Input
-                    placeholder="e.g. How does Dijkstra's algorithm work?"
-                    value={quickQuestion}
-                    onChange={(e) => setQuickQuestion(e.target.value)}
-                    disabled={isAskingDoubt}
-                    className="rounded-2xl pr-10 text-xs h-10"
-                  />
-                  <button
-                    type="submit"
-                    disabled={isAskingDoubt || !quickQuestion.trim()}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 flex size-7 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-all hover:bg-primary/90 disabled:opacity-40"
-                  >
-                    <Send className="size-3" />
-                  </button>
+                <div className="space-y-1.5">
+                  <div className="relative">
+                    <Input
+                      placeholder="e.g. How does Dijkstra's algorithm work?"
+                      value={quickQuestion}
+                      onChange={(e) => {
+                        setQuickQuestion(e.target.value);
+                        if (quickDoubtError) setQuickDoubtError(null);
+                      }}
+                      aria-invalid={Boolean(quickDoubtError)}
+                      aria-describedby={quickDoubtError ? "quick-doubt-error" : undefined}
+                      disabled={isAskingDoubt}
+                      className={`rounded-2xl pr-10 text-xs h-10 ${quickDoubtError ? "border-destructive focus-visible:ring-destructive" : ""}`}
+                    />
+                    <button
+                      type="submit"
+                      disabled={isAskingDoubt}
+                      aria-label="Ask doubt"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 flex size-7 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-all hover:bg-primary/90 disabled:opacity-40"
+                    >
+                      <Send className="size-3" />
+                    </button>
+                  </div>
+                  <FormError id="quick-doubt-error" message={quickDoubtError} />
                 </div>
 
                 <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1">

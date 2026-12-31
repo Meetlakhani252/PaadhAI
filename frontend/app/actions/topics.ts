@@ -12,7 +12,7 @@ export async function getTopicsBySubject(subjectId: string): Promise<Topic[]> {
 
   const rows = await withUserDb(userId, async (sql) => {
     const subjectCheck = await sql`
-      SELECT id FROM subjects WHERE id = ${subjectId} AND user_id = ${userId}
+      SELECT id FROM subjects WHERE id = ${subjectId} AND user_id = ${userId} AND deleted_at IS NULL
     `;
     if (subjectCheck.length === 0) {
       throw new Error("Subject not found or unauthorized");
@@ -21,7 +21,7 @@ export async function getTopicsBySubject(subjectId: string): Promise<Topic[]> {
     return sql`
       SELECT id, subject_id, title, status, is_weak, created_at
       FROM topics
-      WHERE subject_id = ${subjectId}
+      WHERE subject_id = ${subjectId} AND deleted_at IS NULL
       ORDER BY created_at ASC
     `;
   });
@@ -76,7 +76,8 @@ export async function updateTopicStatus(topicId: string, status: Topic["status"]
     UPDATE topics
     SET status = ${status}
     WHERE id = ${topicId}
-      AND subject_id IN (SELECT id FROM subjects WHERE user_id = ${userId})
+      AND deleted_at IS NULL
+      AND subject_id IN (SELECT id FROM subjects WHERE user_id = ${userId} AND deleted_at IS NULL)
   `);
 }
 
@@ -90,7 +91,8 @@ export async function toggleTopicWeak(topicId: string, isWeak: boolean): Promise
     UPDATE topics
     SET is_weak = ${isWeak}
     WHERE id = ${topicId}
-      AND subject_id IN (SELECT id FROM subjects WHERE user_id = ${userId})
+      AND deleted_at IS NULL
+      AND subject_id IN (SELECT id FROM subjects WHERE user_id = ${userId} AND deleted_at IS NULL)
   `);
 }
 
@@ -101,7 +103,23 @@ export async function deleteTopic(topicId: string): Promise<void> {
   }
 
   await withUserDb(userId, (sql) => sql`
-    DELETE FROM topics
+    UPDATE topics
+    SET deleted_at = now()
+    WHERE id = ${topicId}
+      AND deleted_at IS NULL
+      AND subject_id IN (SELECT id FROM subjects WHERE user_id = ${userId})
+  `);
+}
+
+export async function restoreTopic(topicId: string): Promise<void> {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  await withUserDb(userId, (sql) => sql`
+    UPDATE topics
+    SET deleted_at = NULL
     WHERE id = ${topicId}
       AND subject_id IN (SELECT id FROM subjects WHERE user_id = ${userId})
   `);

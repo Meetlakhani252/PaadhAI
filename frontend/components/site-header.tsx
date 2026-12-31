@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useAuth } from "@clerk/nextjs";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export function SiteHeader({ variant = "landing" }: { variant?: "landing" | "plain" }) {
   const { isSignedIn } = useAuth();
@@ -27,12 +28,15 @@ export function SiteHeader({ variant = "landing" }: { variant?: "landing" | "pla
           </nav>
         )}
 
-        <Link
-          href={isSignedIn ? "/dashboard" : "/login"}
-          className="inline-flex h-9 items-center justify-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-        >
-          {isSignedIn ? "Go to Dashboard" : "Sign in"}
-        </Link>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <Link
+            href={isSignedIn ? "/dashboard" : "/login"}
+            className="inline-flex h-9 items-center justify-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            {isSignedIn ? "Go to Dashboard" : "Sign in"}
+          </Link>
+        </div>
       </div>
     </header>
   );

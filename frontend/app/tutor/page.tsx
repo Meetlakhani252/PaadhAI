@@ -207,6 +207,8 @@ function TutorContent() {
 
   // Delete Document
   const handleDeleteDocument = async (docId: number, title: string) => {
+    const index = documents.findIndex((d) => d.id === docId);
+    const removed = index >= 0 ? documents[index] : null;
     setDeletingDocId(docId);
     try {
       const res = await authFetch(`/tutor/documents/${docId}`, {
@@ -214,7 +216,30 @@ function TutorContent() {
       });
       if (!res.ok) throw new Error("Failed to delete document");
       setDocuments((prev) => prev.filter((d) => d.id !== docId));
-      toast.success(`Deleted "${title}"`);
+      toast.success(`Deleted "${title}"`, {
+        action: removed
+          ? {
+              label: "Undo",
+              onClick: async () => {
+                try {
+                  const restoreRes = await authFetch(`/tutor/documents/${docId}/restore`, {
+                    method: "POST",
+                  });
+                  if (!restoreRes.ok) throw new Error("Failed to restore document");
+                  setDocuments((prev) => {
+                    if (prev.some((d) => d.id === removed.id)) return prev;
+                    const next = [...prev];
+                    next.splice(Math.min(index, next.length), 0, removed);
+                    return next;
+                  });
+                  toast.success(`Restored "${title}"`);
+                } catch (err: any) {
+                  toast.error(err.message || "Failed to restore document");
+                }
+              },
+            }
+          : undefined,
+      });
     } catch (err: any) {
       toast.error(err.message || "Failed to delete document");
     } finally {

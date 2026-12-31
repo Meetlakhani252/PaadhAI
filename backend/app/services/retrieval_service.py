@@ -28,7 +28,7 @@ async def retrieve(user_id: str, question: str, k: int = 5) -> List[Dict[str, An
                 (c.embedding <=> $1::vector) AS distance
             FROM chunks c
             JOIN documents d ON c.document_id = d.id
-            WHERE d.user_id = $2
+            WHERE d.user_id = $2 AND d.deleted_at IS NULL
             ORDER BY c.embedding <=> $1::vector ASC
             LIMIT $3
             """,

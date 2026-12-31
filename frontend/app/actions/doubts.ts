@@ -31,7 +31,7 @@ export async function getDoubtsBySubject(subjectId: string): Promise<DoubtItem[]
   const rows = await withUserDb(userId, (sql) => sql`
     SELECT id, subject_id, user_id, question_text, image_url, answer_text, created_at
     FROM doubts
-    WHERE subject_id = ${subjectId} AND user_id = ${userId}
+    WHERE subject_id = ${subjectId} AND user_id = ${userId} AND deleted_at IS NULL
     ORDER BY created_at DESC
   `);
 
@@ -246,7 +246,21 @@ export async function deleteDoubt(doubtId: string): Promise<void> {
   }
 
   await withUserDb(userId, (sql) => sql`
-    DELETE FROM doubts
+    UPDATE doubts
+    SET deleted_at = now()
+    WHERE id = ${doubtId} AND user_id = ${userId} AND deleted_at IS NULL
+  `);
+}
+
+export async function restoreDoubt(doubtId: string): Promise<void> {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  await withUserDb(userId, (sql) => sql`
+    UPDATE doubts
+    SET deleted_at = NULL
     WHERE id = ${doubtId} AND user_id = ${userId}
   `);
 }

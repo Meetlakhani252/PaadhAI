@@ -15,6 +15,7 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { StudyLayout } from "@/components/study-layout";
@@ -146,6 +147,11 @@ function PapersContent() {
   const [savedSets, setSavedSets] = useState<QuestionSet[]>([]);
   const [activeSetId, setActiveSetId] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [formErrors, setFormErrors] = useState<{
+    subject?: string;
+    syllabus?: string;
+    paper?: string;
+  }>({});
 
   // Load saved sets from localStorage
   useEffect(() => {
@@ -170,17 +176,23 @@ function PapersContent() {
 
   const activeSet = savedSets.find((set) => set.id === activeSetId);
   const visibleQuestions = activeSet?.questions ?? questions;
-  const canGenerate = Boolean(subject.trim() && syllabus && paper && !generating);
 
   const generateQuestions = async () => {
+    const errors: { subject?: string; syllabus?: string; paper?: string } = {};
     if (!subject.trim()) {
-      toast.error("Please enter or select a Subject name.");
+      errors.subject = "Please enter or select a subject name.";
+    }
+    if (!syllabus) {
+      errors.syllabus = "Please upload your syllabus PDF.";
+    }
+    if (!paper) {
+      errors.paper = "Please upload a past exam paper PDF.";
+    }
+    if (!subject.trim() || !syllabus || !paper || Object.keys(errors).length > 0) {
+      setFormErrors(errors);
       return;
     }
-    if (!syllabus || !paper) {
-      toast.error("Please upload both the Syllabus and Past Paper PDFs.");
-      return;
-    }
+    setFormErrors({});
 
     try {
       setGenerating(true);
@@ -277,13 +289,35 @@ function PapersContent() {
   };
 
   const removeSet = (id: string) => {
+    const index = savedSets.findIndex((set) => set.id === id);
+    const removed = index >= 0 ? savedSets[index] : null;
+    if (!removed) return;
+
     const updated = savedSets.filter((set) => set.id !== id);
     saveToStorage(updated);
     if (activeSetId === id) {
       setActiveSetId(null);
       setQuestions(null);
     }
-    toast.success("Saved set removed");
+    toast.success("Saved set removed", {
+      action: {
+        label: "Undo",
+        onClick: () => {
+          setSavedSets((prev) => {
+            if (prev.some((s) => s.id === removed.id)) return prev;
+            const next = [...prev];
+            next.splice(Math.min(index, next.length), 0, removed);
+            try {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+            } catch {
+              // ignore storage errors
+            }
+            return next;
+          });
+          toast.success("Saved set restored");
+        },
+      },
+    });
   };
 
   const selectSet = (set: QuestionSet) => {
@@ -330,8 +364,15 @@ function PapersContent() {
                 id="paper-subject"
                 placeholder="e.g. Data Structures or choose below..."
                 value={subject}
-                onChange={(event) => setSubject(event.target.value)}
+                onChange={(event) => {
+                  setSubject(event.target.value);
+                  if (formErrors.subject) setFormErrors((prev) => ({ ...prev, subject: undefined }));
+                }}
+                aria-invalid={Boolean(formErrors.subject)}
+                aria-describedby={formErrors.subject ? "paper-subject-error" : undefined}
+                className={formErrors.subject ? "border-destructive focus-visible:ring-destructive" : undefined}
               />
+              <FormError id="paper-subject-error" message={formErrors.subject} />
 
               {subjects.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">
@@ -340,7 +381,10 @@ function PapersContent() {
                     <button
                       key={s.id}
                       type="button"
-                      onClick={() => setSubject(s.name)}
+                      onClick={() => {
+                        setSubject(s.name);
+                        if (formErrors.subject) setFormErrors((prev) => ({ ...prev, subject: undefined }));
+                      }}
                       className="rounded-full bg-secondary/80 px-2.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-primary hover:text-primary-foreground transition-colors"
                     >
                       {s.name}
@@ -351,26 +395,38 @@ function PapersContent() {
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <UploadField
-                id="syllabus-file"
-                title="1. Syllabus PDF"
-                description="Your complete semester topic outline"
-                file={syllabus}
-                onFile={setSyllabus}
-              />
-              <UploadField
-                id="past-paper-file"
-                title="2. Past Exam Paper PDF"
-                description="Previous-year exam paper with questions"
-                file={paper}
-                onFile={setPaper}
-              />
+              <div className="space-y-1.5">
+                <UploadField
+                  id="syllabus-file"
+                  title="1. Syllabus PDF"
+                  description="Your complete semester topic outline"
+                  file={syllabus}
+                  onFile={(f) => {
+                    setSyllabus(f);
+                    if (formErrors.syllabus) setFormErrors((prev) => ({ ...prev, syllabus: undefined }));
+                  }}
+                />
+                <FormError id="syllabus-file-error" message={formErrors.syllabus} />
+              </div>
+              <div className="space-y-1.5">
+                <UploadField
+                  id="past-paper-file"
+                  title="2. Past Exam Paper PDF"
+                  description="Previous-year exam paper with questions"
+                  file={paper}
+                  onFile={(f) => {
+                    setPaper(f);
+                    if (formErrors.paper) setFormErrors((prev) => ({ ...prev, paper: undefined }));
+                  }}
+                />
+                <FormError id="past-paper-file-error" message={formErrors.paper} />
+              </div>
             </div>
 
             <div className="mt-6 flex flex-wrap items-center gap-4">
               <Button
                 onClick={generateQuestions}
-                disabled={!canGenerate}
+                disabled={generating}
                 className="gap-2 rounded-full px-6 py-2.5 shadow-sm"
               >
                 {generating ? (

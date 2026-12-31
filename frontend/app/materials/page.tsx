@@ -21,6 +21,7 @@ import { toast } from "sonner";
 
 import { StudyLayout } from "@/components/study-layout";
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -37,6 +38,7 @@ import {
   createMaterial,
   deleteMaterial,
   getMaterials,
+  restoreMaterial,
   updateMaterialVisibility,
 } from "@/app/actions/materials";
 
@@ -90,6 +92,11 @@ function MaterialsContent() {
   const [formTopic, setFormTopic] = useState("");
   const [formAuthor, setFormAuthor] = useState("");
   const [formVisibility, setFormVisibility] = useState<MaterialVisibility>("public");
+  const [formErrors, setFormErrors] = useState<{
+    title?: string;
+    url?: string;
+    subject?: string;
+  }>({});
 
   // Load materials from database (all public + current user's private)
   useEffect(() => {
@@ -154,10 +161,31 @@ function MaterialsContent() {
 
   const handleAddMaterial = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formTitle.trim() || !formUrl.trim() || !formSubject.trim()) {
-      toast.error("Please fill in the title, URL, and subject.");
+    const errors: { title?: string; url?: string; subject?: string } = {};
+    if (!formTitle.trim()) {
+      errors.title = "Please enter a resource title.";
+    }
+    if (!formUrl.trim()) {
+      errors.url = "Please enter a resource URL.";
+    } else {
+      try {
+        const parsed = new URL(formUrl.trim());
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+          errors.url = "URL must start with http:// or https://.";
+        }
+      } catch {
+        errors.url = "Please enter a valid URL (e.g. https://...).";
+      }
+    }
+    if (!formSubject.trim()) {
+      errors.subject = "Please enter a subject.";
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
       return;
     }
+    setFormErrors({});
 
     setIsSubmitting(true);
     try {
@@ -197,11 +225,39 @@ function MaterialsContent() {
   };
 
   const handleDeleteMaterial = async (id: string) => {
+    const index = materials.findIndex((m) => m.id === id);
+    const removed = index >= 0 ? materials[index] : null;
+    if (!removed) return;
+
+    setMaterials((prev) => prev.filter((m) => m.id !== id));
     try {
       await deleteMaterial(id);
-      setMaterials((prev) => prev.filter((m) => m.id !== id));
-      toast.success("Resource removed");
+      toast.success("Resource removed", {
+        action: {
+          label: "Undo",
+          onClick: async () => {
+            try {
+              await restoreMaterial(id);
+              setMaterials((prev) => {
+                if (prev.some((m) => m.id === removed.id)) return prev;
+                const next = [...prev];
+                next.splice(Math.min(index, next.length), 0, removed);
+                return next;
+              });
+              toast.success("Resource restored");
+            } catch {
+              toast.error("Failed to restore resource");
+            }
+          },
+        },
+      });
     } catch {
+      setMaterials((prev) => {
+        if (prev.some((m) => m.id === removed.id)) return prev;
+        const next = [...prev];
+        next.splice(Math.min(index, next.length), 0, removed);
+        return next;
+      });
       toast.error("Failed to remove resource");
     }
   };
@@ -362,6 +418,7 @@ function MaterialsContent() {
             {/* Empty Card where users enter resources according to their need */}
             <form
               onSubmit={handleAddMaterial}
+              noValidate
               className="flex flex-col justify-between rounded-3xl border-2 border-dashed border-border bg-card/60 p-5 shadow-sm transition-colors focus-within:border-primary/60 focus-within:bg-card"
             >
               <div className="space-y-3">
@@ -384,10 +441,15 @@ function MaterialsContent() {
                     id="inline-title"
                     placeholder="e.g. Dynamic Programming Playlist"
                     value={formTitle}
-                    onChange={(e) => setFormTitle(e.target.value)}
-                    className="h-8 text-xs"
-                    required
+                    onChange={(e) => {
+                      setFormTitle(e.target.value);
+                      if (formErrors.title) setFormErrors((prev) => ({ ...prev, title: undefined }));
+                    }}
+                    aria-invalid={Boolean(formErrors.title)}
+                    aria-describedby={formErrors.title ? "inline-title-error" : undefined}
+                    className={`h-8 text-xs ${formErrors.title ? "border-destructive focus-visible:ring-destructive" : ""}`}
                   />
+                  <FormError id="inline-title-error" message={formErrors.title} />
                 </div>
 
                 <div className="space-y-1">
@@ -399,10 +461,15 @@ function MaterialsContent() {
                     type="url"
                     placeholder="https://youtube.com/... or https://drive.google.com/..."
                     value={formUrl}
-                    onChange={(e) => setFormUrl(e.target.value)}
-                    className="h-8 text-xs"
-                    required
+                    onChange={(e) => {
+                      setFormUrl(e.target.value);
+                      if (formErrors.url) setFormErrors((prev) => ({ ...prev, url: undefined }));
+                    }}
+                    aria-invalid={Boolean(formErrors.url)}
+                    aria-describedby={formErrors.url ? "inline-url-error" : undefined}
+                    className={`h-8 text-xs ${formErrors.url ? "border-destructive focus-visible:ring-destructive" : ""}`}
                   />
+                  <FormError id="inline-url-error" message={formErrors.url} />
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
@@ -433,10 +500,15 @@ function MaterialsContent() {
                       id="inline-subject"
                       placeholder="e.g. Data Structures"
                       value={formSubject}
-                      onChange={(e) => setFormSubject(e.target.value)}
-                      className="h-8 text-xs"
-                      required
+                      onChange={(e) => {
+                        setFormSubject(e.target.value);
+                        if (formErrors.subject) setFormErrors((prev) => ({ ...prev, subject: undefined }));
+                      }}
+                      aria-invalid={Boolean(formErrors.subject)}
+                      aria-describedby={formErrors.subject ? "inline-subject-error" : undefined}
+                      className={`h-8 text-xs ${formErrors.subject ? "border-destructive focus-visible:ring-destructive" : ""}`}
                     />
+                    <FormError id="inline-subject-error" message={formErrors.subject} />
                   </div>
                 </div>
 
