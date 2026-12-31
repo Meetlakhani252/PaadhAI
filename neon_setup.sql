@@ -78,11 +78,19 @@ CREATE TABLE study_materials (
 
 -- Indexes for performance
 CREATE INDEX idx_subjects_user_id ON subjects(user_id);
+CREATE INDEX idx_subjects_user_created ON subjects(user_id, created_at DESC);
 CREATE INDEX idx_topics_subject_id ON topics(subject_id);
+CREATE INDEX idx_topics_subject_created ON topics(subject_id, created_at ASC);
 CREATE INDEX idx_doubts_subject_id ON doubts(subject_id);
 CREATE INDEX idx_doubts_user_id ON doubts(user_id);
+CREATE INDEX idx_doubts_user_subject_created ON doubts(user_id, subject_id, created_at DESC);
+CREATE INDEX idx_doubts_user_created ON doubts(user_id, created_at DESC);
 CREATE INDEX idx_papers_subject_id ON papers(subject_id);
+CREATE INDEX idx_papers_subject_year_uploaded ON papers(subject_id, year DESC, uploaded_at DESC);
 CREATE INDEX idx_paper_questions_paper_id ON paper_questions(paper_id);
+CREATE INDEX idx_paper_questions_matched_topic_id ON paper_questions(matched_topic_id) WHERE matched_topic_id IS NOT NULL;
 CREATE INDEX idx_study_materials_user_id ON study_materials(user_id);
 CREATE INDEX idx_study_materials_visibility ON study_materials(visibility);
+CREATE INDEX idx_study_materials_visibility_created ON study_materials(visibility, created_at DESC);
+CREATE INDEX idx_study_materials_user_created ON study_materials(user_id, created_at DESC);
 

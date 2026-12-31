@@ -1,11 +1,15 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import dynamic from "next/dynamic";
 import { Subject, Topic } from "@/types";
 import { getTopicsBySubject } from "@/app/actions/topics";
 import { deleteSubject, updateSubject } from "@/app/actions/subjects";
 import TopicManager from "./TopicManager";
-import AddTopicsModal from "./AddTopicsModal";
+
+const AddTopicsModal = dynamic(() => import("./AddTopicsModal"), {
+  ssr: false,
+});
 import Link from "next/link";
 import { Pencil, Trash2, X, Check } from "lucide-react";
 

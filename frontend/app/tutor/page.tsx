@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import dynamic from "next/dynamic";
 import { useAuth, useUser } from "@clerk/nextjs";
 import {
   Sparkles,
@@ -60,6 +59,16 @@ interface ProgressItem {
   mastery_score: number;
   last_revised: string;
 }
+
+const MarkdownRenderer = dynamic(
+  () => import("@/components/markdown-renderer").then((m) => m.MarkdownRenderer),
+  {
+    ssr: false,
+    loading: () => (
+      <span className="text-muted-foreground text-xs">Formatting response…</span>
+    ),
+  }
+);
 
 // Same-origin proxy (app/api/backend) so /tutor/* is not requested from Next itself (that 404s).
 const API_BASE_URL = "/api/backend";
@@ -731,9 +740,7 @@ function TutorContent() {
                   {/* Message Body */}
                   <div className="whitespace-pre-wrap leading-relaxed">
                     {msg.role === "assistant" ? (
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                        {msg.content}
-                      </ReactMarkdown>
+                      <MarkdownRenderer content={msg.content} />
                     ) : (
                       msg.content
                     )}

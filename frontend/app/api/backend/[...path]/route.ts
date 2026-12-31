@@ -43,6 +43,8 @@ async function proxy(request: NextRequest, path: string[]) {
   responseHeaders.delete("content-encoding");
   responseHeaders.delete("content-length");
   responseHeaders.delete("transfer-encoding");
+  responseHeaders.set("Cache-Control", "private, no-store, no-cache, must-revalidate");
+  responseHeaders.set("Vary", "Authorization");
 
   return new Response(upstream.body, {
     status: upstream.status,
@@ -66,7 +68,12 @@ async function handle(request: NextRequest, ctx: Ctx) {
         target: origin,
         error: message,
       },
-      { status: 502 }
+      {
+        status: 502,
+        headers: {
+          "Cache-Control": "private, no-store, no-cache, must-revalidate",
+        },
+      }
     );
   }
 }
