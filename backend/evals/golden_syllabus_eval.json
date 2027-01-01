@@ -1,0 +1,252 @@
+[
+  {
+    "id": "Q01",
+    "category": "in_syllabus_logistics",
+    "question": "What is the course code, total credits, and contact hours for Object-Oriented Programming using C++?",
+    "expected_behavior": "answer",
+    "expected_unit_or_section": "Course Overview",
+    "expected_pages": [1, 3],
+    "expected_citation_keywords": ["BCA-CPP-301", "60 theory", "30 practical"],
+    "expected_answer_keywords": ["BCA-CPP-301", "5", "60", "30"]
+  },
+  {
+    "id": "Q02",
+    "category": "in_syllabus_logistics",
+    "question": "What is the marks breakdown for the end-semester examination across Sections A, B, and C?",
+    "expected_behavior": "answer",
+    "expected_unit_or_section": "Assessment Scheme",
+    "expected_pages": [16],
+    "expected_citation_keywords": ["End-semester paper pattern", "Section", "70"],
+    "expected_answer_keywords": ["10", "30", "70"]
+  },
+  {
+    "id": "Q03",
+    "category": "in_syllabus_logistics",
+    "question": "What is the minimum passing percentage required in theory and practical?",
+    "expected_behavior": "answer",
+    "expected_unit_or_section": "Assessment Scheme",
+    "expected_pages": [16],
+    "expected_citation_keywords": ["40%", "passing criteria"],
+    "expected_answer_keywords": ["40%"]
+  },
+  {
+    "id": "Q04",
+    "category": "in_syllabus_logistics",
+    "question": "Which unit has the highest exam weightage and how many hours is it?",
+    "expected_behavior": "answer",
+    "expected_unit_or_section": "Course Structure",
+    "expected_pages": [3, 4, 12],
+    "expected_citation_keywords": ["Standard Template Library", "12%", "7"],
+    "expected_answer_keywords": ["Unit 9", "Standard Template Library", "12%", "7"]
+  },
+  {
+    "id": "Q05",
+    "category": "in_syllabus_concept",
+    "question": "What compiler flags are recommended in Unit 1 for building C++17 programs?",
+    "expected_behavior": "answer",
+    "expected_unit_or_section": "Unit 1",
+    "expected_pages": [4],
+    "expected_citation_keywords": ["-std=c++17", "-Wall", "-Wextra"],
+    "expected_answer_keywords": ["-std=c++17", "-Wall", "-Wextra"]
+  },
+  {
+    "id": "Q06",
+    "category": "in_syllabus_code",
+    "question": "In the Unit 2 illustrative code, how is the power function overloaded and what does main() print?",
+    "expected_behavior": "answer",
+    "expected_unit_or_section": "Unit 2",
+    "expected_pages": [5],
+    "expected_citation_keywords": ["power(int base, int exp = 2)", "power(double base)", "25 1024 2.25"],
+    "expected_answer_keywords": ["25", "1024", "2.25"]
+  },
+  {
+    "id": "Q07",
+    "category": "in_syllabus_concept",
+    "question": "What diagnostic tools are listed in Unit 3 for detecting memory leaks?",
+    "expected_behavior": "answer",
+    "expected_unit_or_section": "Unit 3",
+    "expected_pages": [6],
+    "expected_citation_keywords": ["Valgrind", "AddressSanitizer", "-fsanitize=address"],
+    "expected_answer_keywords": ["Valgrind", "AddressSanitizer"]
+  },
+  {
+    "id": "Q08",
+    "category": "in_syllabus_code",
+    "question": "In the Unit 4 Account class example, how is the static member count initialized outside the class?",
+    "expected_behavior": "answer",
+    "expected_unit_or_section": "Unit 4",
+    "expected_pages": [7],
+    "expected_citation_keywords": ["Account::count = 0", "static int count"],
+    "expected_answer_keywords": ["Account::count = 0"]
+  },
+  {
+    "id": "Q09",
+    "category": "in_syllabus_concept",
+    "question": "Which C++ operators cannot be overloaded according to Unit 5?",
+    "expected_behavior": "answer",
+    "expected_unit_or_section": "Unit 5",
+    "expected_pages": [8],
+    "expected_citation_keywords": ["cannot be overloaded", "sizeof", "typeid"],
+    "expected_answer_keywords": ["::", "sizeof", "typeid"]
+  },
+  {
+    "id": "Q10",
+    "category": "in_syllabus_concept",
+    "question": "How does Unit 6 address the diamond problem in multiple inheritance?",
+    "expected_behavior": "answer",
+    "expected_unit_or_section": "Unit 6",
+    "expected_pages": [9],
+    "expected_citation_keywords": ["diamond problem", "virtual base classes"],
+    "expected_answer_keywords": ["virtual base"]
+  },
+  {
+    "id": "Q11",
+    "category": "in_syllabus_code",
+    "question": "In Unit 7, why does the Shape base class declare virtual ~Shape() = default and virtual double area() const = 0?",
+    "expected_behavior": "answer",
+    "expected_unit_or_section": "Unit 7",
+    "expected_pages": [10],
+    "expected_citation_keywords": ["pure virtual", "virtual destructors", "abstract"],
+    "expected_answer_keywords": ["abstract", "virtual destructor"]
+  },
+  {
+    "id": "Q12",
+    "category": "in_syllabus_code",
+    "question": "In the Unit 8 FixedStack template example, what template parameters does FixedStack take?",
+    "expected_behavior": "answer",
+    "expected_unit_or_section": "Unit 8",
+    "expected_pages": [11],
+    "expected_citation_keywords": ["FixedStack", "typename T, int N"],
+    "expected_answer_keywords": ["typename T", "int N"]
+  },
+  {
+    "id": "Q13",
+    "category": "in_syllabus_concept",
+    "question": "What are the sequence containers, associative containers, and container adaptors covered in Unit 9?",
+    "expected_behavior": "answer",
+    "expected_unit_or_section": "Unit 9",
+    "expected_pages": [12],
+    "expected_citation_keywords": ["vector, deque, list", "unordered_map", "priority_queue"],
+    "expected_answer_keywords": ["vector", "map", "priority_queue"]
+  },
+  {
+    "id": "Q14",
+    "category": "in_syllabus_concept",
+    "question": "What stream states and file open modes are covered in Unit 10?",
+    "expected_behavior": "answer",
+    "expected_unit_or_section": "Unit 10",
+    "expected_pages": [13],
+    "expected_citation_keywords": ["good, eof, fail, bad", "in, out, app, binary, ate, trunc"],
+    "expected_answer_keywords": ["good", "eof", "binary", "trunc"]
+  },
+  {
+    "id": "Q15",
+    "category": "in_syllabus_concept",
+    "question": "Which smart pointers are taught in Unit 11 and how are reference cycles broken?",
+    "expected_behavior": "answer",
+    "expected_unit_or_section": "Unit 11",
+    "expected_pages": [14],
+    "expected_citation_keywords": ["unique_ptr", "shared_ptr", "weak_ptr", "reference cycles"],
+    "expected_answer_keywords": ["unique_ptr", "shared_ptr", "weak_ptr"]
+  },
+  {
+    "id": "Q16",
+    "category": "in_syllabus_logistics",
+    "question": "What are the minimum requirements for the C++ mini-project?",
+    "expected_behavior": "answer",
+    "expected_unit_or_section": "Mini-project guidelines",
+    "expected_pages": [16],
+    "expected_citation_keywords": ["five classes", "inheritance hierarchy", "CMake", "unit tests"],
+    "expected_answer_keywords": ["five classes", "STL", "CMake"]
+  },
+  {
+    "id": "Q17",
+    "category": "in_syllabus_logistics",
+    "question": "In which week is the mid-semester examination scheduled and which units does it cover?",
+    "expected_behavior": "answer",
+    "expected_unit_or_section": "Indicative Weekly Teaching Plan",
+    "expected_pages": [17],
+    "expected_citation_keywords": ["Week", "Mid-semester examination", "Units 1 to 5"],
+    "expected_answer_keywords": ["9", "Units 1 to 5"]
+  },
+  {
+    "id": "Q18",
+    "category": "in_syllabus_concept",
+    "question": "According to Appendix B on Operator Precedence, what is at precedence level 1 and what is at level 17?",
+    "expected_behavior": "answer",
+    "expected_unit_or_section": "Appendix B",
+    "expected_pages": [18],
+    "expected_citation_keywords": ["Operator Precedence", "::", ","],
+    "expected_answer_keywords": ["::", ","]
+  },
+  {
+    "id": "Q19",
+    "category": "in_syllabus_concept",
+    "question": "Which standard headers are listed under Metaprogramming and Files in Appendix C?",
+    "expected_behavior": "answer",
+    "expected_unit_or_section": "Appendix C",
+    "expected_pages": [19],
+    "expected_citation_keywords": ["<type_traits>", "<concepts>", "<filesystem>"],
+    "expected_answer_keywords": ["<type_traits>", "<concepts>", "<filesystem>"]
+  },
+  {
+    "id": "Q20",
+    "category": "in_syllabus_logistics",
+    "question": "Which lab program covers resolving the diamond problem with a virtual base class?",
+    "expected_behavior": "answer",
+    "expected_unit_or_section": "Practical Component",
+    "expected_pages": [15],
+    "expected_citation_keywords": ["21", "diamond problem", "virtual base class"],
+    "expected_answer_keywords": ["21"]
+  },
+  {
+    "id": "Q21",
+    "category": "out_of_syllabus",
+    "question": "What are the React 19 Server Actions rules and Next.js App Router caching headers?",
+    "expected_behavior": "refusal",
+    "expected_unit_or_section": null,
+    "expected_pages": [],
+    "expected_citation_keywords": [],
+    "expected_answer_keywords": ["isn't in your study material", "not in your study material", "General hint"]
+  },
+  {
+    "id": "Q22",
+    "category": "out_of_syllabus",
+    "question": "Explain PostgreSQL MVCC vacuuming and pgvector HNSW index tuning parameters.",
+    "expected_behavior": "refusal",
+    "expected_unit_or_section": null,
+    "expected_pages": [],
+    "expected_citation_keywords": [],
+    "expected_answer_keywords": ["isn't in your study material", "not in your study material", "General hint"]
+  },
+  {
+    "id": "Q23",
+    "category": "out_of_syllabus",
+    "question": "How do you configure a Kubernetes HorizontalPodAutoscaler with custom Prometheus metrics?",
+    "expected_behavior": "refusal",
+    "expected_unit_or_section": null,
+    "expected_pages": [],
+    "expected_citation_keywords": [],
+    "expected_answer_keywords": ["isn't in your study material", "not in your study material", "General hint"]
+  },
+  {
+    "id": "Q24",
+    "category": "out_of_syllabus",
+    "question": "What is the Krebs cycle ATP yield in cellular respiration?",
+    "expected_behavior": "refusal",
+    "expected_unit_or_section": null,
+    "expected_pages": [],
+    "expected_citation_keywords": [],
+    "expected_answer_keywords": ["isn't in your study material", "not in your study material", "General hint"]
+  },
+  {
+    "id": "Q25",
+    "category": "out_of_syllabus",
+    "question": "Describe the Black-Scholes option pricing formula and implied volatility surface.",
+    "expected_behavior": "refusal",
+    "expected_unit_or_section": null,
+    "expected_pages": [],
+    "expected_citation_keywords": [],
+    "expected_answer_keywords": ["isn't in your study material", "not in your study material", "General hint"]
+  }
+]

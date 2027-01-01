@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import Image from "next/image";
 import {
   MessageSquareText,
   Send,
@@ -17,7 +18,6 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import { StudyLayout } from "@/components/study-layout";
 import { useSubjects } from "@/lib/demo-store";
 import { createAndSolveDoubt, getDoubtsBySubject, type DoubtItem } from "@/app/actions/doubts";
@@ -292,10 +292,13 @@ function DoubtsContent() {
 
               {doubt.image_url && (
                 <div className="mt-3">
-                  <img
+                  <Image
                     src={doubt.image_url}
                     alt="Question attachment"
-                    className="max-h-60 rounded-xl border border-border object-contain"
+                    width={600}
+                    height={240}
+                    unoptimized
+                    className="max-h-60 w-auto rounded-xl border border-border object-contain"
                   />
                 </div>
               )}

@@ -147,15 +147,12 @@ export async function uploadAndAnalyzePaper(data: {
   sampleQuestionsText?: string;
   fileName?: string;
 }): Promise<PaperItem> {
-  const { userId } = await auth();
+  const { userId, getToken } = await auth();
   if (!userId) throw new Error("Unauthorized");
 
   const { topicsList } = await withUserDb(userId, async (sql) => {
     const subCheck = await sql`SELECT id FROM subjects WHERE id = ${data.subjectId} AND user_id = ${userId}`;
     if (subCheck.length === 0) throw new Error("Subject not found or unauthorized");
-
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) throw new Error("GEMINI_API_KEY is not configured");
 
     const existingTopics = await sql`
       SELECT id, title FROM topics WHERE subject_id = ${data.subjectId}
@@ -164,66 +161,48 @@ export async function uploadAndAnalyzePaper(data: {
       topicsList: existingTopics.map((t: any) => ({ id: t.id, title: t.title })),
     };
   });
-  const apiKey = process.env.GEMINI_API_KEY!;
 
-  const prompt = `You are an examination paper analyzer. 
-Analyze the provided past paper for the subject.
-Syllabus topics for this subject: ${JSON.stringify(topicsList.map(t => t.title))}
-
-Extract all individual questions from the examination paper.
-For each question, classify which syllabus topic it belongs to. If it matches one of the syllabus topics, use that exact topic title. If it does not match, provide a concise topic name.
-
-Respond ONLY with a valid JSON array of objects with keys:
-- "question_text": string
-- "topic": string`;
-
-  const contents: any[] = [];
-  const parts: any[] = [];
-
-  if (data.pdfBase64) {
-    parts.push({
-      inline_data: {
-        mime_type: "application/pdf",
-        data: data.pdfBase64,
-      },
-    });
+  let backendBase = (
+    process.env.BACKEND_API_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    process.env.NEXT_PUBLIC_API_BASE_URL ||
+    "http://127.0.0.1:8000"
+  )
+    .trim()
+    .replace(/\/$/, "");
+  if (backendBase && !/^https?:\/\//i.test(backendBase)) {
+    const isLocal = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(backendBase);
+    backendBase = `${isLocal ? "http" : "https"}://${backendBase}`;
   }
 
-  if (data.sampleQuestionsText) {
-    parts.push({ text: `Exam Questions:\n${data.sampleQuestionsText}` });
-  }
-
-  parts.push({ text: prompt });
-  contents.push({ parts });
-
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${apiKey}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        generationConfig: { responseMimeType: "application/json" },
-        contents,
-      }),
-    }
-  );
+  const token = await getToken();
+  const response = await fetch(`${backendBase}/papers/analyze`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      "X-User-Id": userId,
+    },
+    body: JSON.stringify({
+      subject_id: data.subjectId,
+      year: data.year,
+      paper_type: data.paperType || "Final Exam",
+      pdf_base64: data.pdfBase64 ?? null,
+      paper_text: data.sampleQuestionsText ?? null,
+      syllabus_topics: topicsList.map((t) => t.title),
+    }),
+  });
 
   if (!response.ok) {
     const err = await response.text();
-    console.error("Gemini paper analysis error:", err);
+    console.error("FastAPI /papers/analyze error:", response.status, err);
     throw new Error("AI Paper Analysis failed. Please verify the uploaded PDF.");
   }
 
-  const result = await response.json();
-  const rawJson = result.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
-  let extractedQuestions: Array<{ question_text: string; topic: string }> = [];
-
-  try {
-    extractedQuestions = JSON.parse(rawJson);
-  } catch {
-    console.warn("Failed to parse Gemini JSON:", rawJson);
-    extractedQuestions = [];
-  }
+  const result = (await response.json()) as {
+    questions?: Array<{ question_text: string; topic: string }>;
+  };
+  const extractedQuestions = Array.isArray(result.questions) ? result.questions : [];
 
   const fileLabel = `${data.paperType || "Exam Paper"} (${data.year}) - ${data.fileName || "paper.pdf"}`;
   const paper = await withUserDb(userId, async (sql) => {

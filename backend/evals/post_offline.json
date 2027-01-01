@@ -1,0 +1,293 @@
+{
+  "summary": {
+    "mode": "offline_tfidf",
+    "total_chunks": 56,
+    "chunks_with_page_number": 56,
+    "chunks_with_unbalanced_braces": 0,
+    "cutoff": 0.92,
+    "total": 25,
+    "passed": 21,
+    "in_syllabus_citation_hit_rate": 0.95,
+    "in_syllabus_page_hit_rate": 0.85,
+    "out_of_syllabus_zero_chunk_rate": 0.4,
+    "in_syllabus_min_distances": [
+      0.7427,
+      0.7906,
+      0.8429,
+      0.9054,
+      0.912,
+      0.7787,
+      0.8552,
+      0.7634,
+      0.8221,
+      0.7801,
+      0.6054,
+      0.8321,
+      0.7332,
+      0.7474,
+      0.9187,
+      0.9106,
+      0.8763,
+      0.8988,
+      0.8116,
+      0.7262
+    ],
+    "out_of_syllabus_min_distances": [
+      0.914,
+      0.9196,
+      0.9041
+    ]
+  },
+  "results": [
+    {
+      "id": "Q01",
+      "category": "in_syllabus_logistics",
+      "expected_behavior": "answer",
+      "passed": true,
+      "citation_hit": true,
+      "page_hit": true,
+      "retrieved_count": 5,
+      "min_distance": 0.7427
+    },
+    {
+      "id": "Q02",
+      "category": "in_syllabus_logistics",
+      "expected_behavior": "answer",
+      "passed": true,
+      "citation_hit": true,
+      "page_hit": true,
+      "retrieved_count": 5,
+      "min_distance": 0.7906
+    },
+    {
+      "id": "Q03",
+      "category": "in_syllabus_logistics",
+      "expected_behavior": "answer",
+      "passed": true,
+      "citation_hit": true,
+      "page_hit": true,
+      "retrieved_count": 5,
+      "min_distance": 0.8429
+    },
+    {
+      "id": "Q04",
+      "category": "in_syllabus_logistics",
+      "expected_behavior": "answer",
+      "passed": true,
+      "citation_hit": true,
+      "page_hit": true,
+      "retrieved_count": 5,
+      "min_distance": 0.9054
+    },
+    {
+      "id": "Q05",
+      "category": "in_syllabus_concept",
+      "expected_behavior": "answer",
+      "passed": true,
+      "citation_hit": true,
+      "page_hit": false,
+      "retrieved_count": 1,
+      "min_distance": 0.912
+    },
+    {
+      "id": "Q06",
+      "category": "in_syllabus_code",
+      "expected_behavior": "answer",
+      "passed": true,
+      "citation_hit": true,
+      "page_hit": true,
+      "retrieved_count": 5,
+      "min_distance": 0.7787
+    },
+    {
+      "id": "Q07",
+      "category": "in_syllabus_concept",
+      "expected_behavior": "answer",
+      "passed": false,
+      "citation_hit": false,
+      "page_hit": true,
+      "retrieved_count": 1,
+      "min_distance": 0.8552
+    },
+    {
+      "id": "Q08",
+      "category": "in_syllabus_code",
+      "expected_behavior": "answer",
+      "passed": true,
+      "citation_hit": true,
+      "page_hit": true,
+      "retrieved_count": 5,
+      "min_distance": 0.7634
+    },
+    {
+      "id": "Q09",
+      "category": "in_syllabus_concept",
+      "expected_behavior": "answer",
+      "passed": true,
+      "citation_hit": true,
+      "page_hit": true,
+      "retrieved_count": 4,
+      "min_distance": 0.8221
+    },
+    {
+      "id": "Q10",
+      "category": "in_syllabus_concept",
+      "expected_behavior": "answer",
+      "passed": true,
+      "citation_hit": true,
+      "page_hit": true,
+      "retrieved_count": 4,
+      "min_distance": 0.7801
+    },
+    {
+      "id": "Q11",
+      "category": "in_syllabus_code",
+      "expected_behavior": "answer",
+      "passed": true,
+      "citation_hit": true,
+      "page_hit": true,
+      "retrieved_count": 5,
+      "min_distance": 0.6054
+    },
+    {
+      "id": "Q12",
+      "category": "in_syllabus_code",
+      "expected_behavior": "answer",
+      "passed": true,
+      "citation_hit": true,
+      "page_hit": true,
+      "retrieved_count": 3,
+      "min_distance": 0.8321
+    },
+    {
+      "id": "Q13",
+      "category": "in_syllabus_concept",
+      "expected_behavior": "answer",
+      "passed": true,
+      "citation_hit": true,
+      "page_hit": true,
+      "retrieved_count": 3,
+      "min_distance": 0.7332
+    },
+    {
+      "id": "Q14",
+      "category": "in_syllabus_concept",
+      "expected_behavior": "answer",
+      "passed": true,
+      "citation_hit": true,
+      "page_hit": true,
+      "retrieved_count": 4,
+      "min_distance": 0.7474
+    },
+    {
+      "id": "Q15",
+      "category": "in_syllabus_concept",
+      "expected_behavior": "answer",
+      "passed": true,
+      "citation_hit": true,
+      "page_hit": true,
+      "retrieved_count": 1,
+      "min_distance": 0.9187
+    },
+    {
+      "id": "Q16",
+      "category": "in_syllabus_logistics",
+      "expected_behavior": "answer",
+      "passed": true,
+      "citation_hit": true,
+      "page_hit": false,
+      "retrieved_count": 2,
+      "min_distance": 0.9106
+    },
+    {
+      "id": "Q17",
+      "category": "in_syllabus_logistics",
+      "expected_behavior": "answer",
+      "passed": true,
+      "citation_hit": true,
+      "page_hit": true,
+      "retrieved_count": 2,
+      "min_distance": 0.8763
+    },
+    {
+      "id": "Q18",
+      "category": "in_syllabus_concept",
+      "expected_behavior": "answer",
+      "passed": true,
+      "citation_hit": true,
+      "page_hit": false,
+      "retrieved_count": 4,
+      "min_distance": 0.8988
+    },
+    {
+      "id": "Q19",
+      "category": "in_syllabus_concept",
+      "expected_behavior": "answer",
+      "passed": true,
+      "citation_hit": true,
+      "page_hit": true,
+      "retrieved_count": 1,
+      "min_distance": 0.8116
+    },
+    {
+      "id": "Q20",
+      "category": "in_syllabus_logistics",
+      "expected_behavior": "answer",
+      "passed": true,
+      "citation_hit": true,
+      "page_hit": true,
+      "retrieved_count": 5,
+      "min_distance": 0.7262
+    },
+    {
+      "id": "Q21",
+      "category": "out_of_syllabus",
+      "expected_behavior": "refusal",
+      "passed": false,
+      "citation_hit": false,
+      "page_hit": null,
+      "retrieved_count": 1,
+      "min_distance": 0.914
+    },
+    {
+      "id": "Q22",
+      "category": "out_of_syllabus",
+      "expected_behavior": "refusal",
+      "passed": false,
+      "citation_hit": false,
+      "page_hit": null,
+      "retrieved_count": 1,
+      "min_distance": 0.9196
+    },
+    {
+      "id": "Q23",
+      "category": "out_of_syllabus",
+      "expected_behavior": "refusal",
+      "passed": true,
+      "citation_hit": true,
+      "page_hit": null,
+      "retrieved_count": 0,
+      "min_distance": null
+    },
+    {
+      "id": "Q24",
+      "category": "out_of_syllabus",
+      "expected_behavior": "refusal",
+      "passed": true,
+      "citation_hit": true,
+      "page_hit": null,
+      "retrieved_count": 0,
+      "min_distance": null
+    },
+    {
+      "id": "Q25",
+      "category": "out_of_syllabus",
+      "expected_behavior": "refusal",
+      "passed": false,
+      "citation_hit": false,
+      "page_hit": null,
+      "retrieved_count": 1,
+      "min_distance": 0.9041
+    }
+  ]
+}

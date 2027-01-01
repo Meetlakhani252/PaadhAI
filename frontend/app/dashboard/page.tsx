@@ -4,20 +4,15 @@ import { useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  AlertCircle,
   ArrowRight,
   BookOpen,
   BookOpenText,
   CalendarClock,
   CheckCircle2,
   Circle,
-  ExternalLink,
   FileSearch,
-  FileText,
   Flame,
-  HelpCircle,
   Layers,
-  Lightbulb,
   MessageSquareText,
   Plus,
   Send,
@@ -30,7 +25,6 @@ import {
 import { toast } from "sonner";
 
 import { Progress } from "@/components/ui/progress";
-import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -42,7 +36,6 @@ import {
   useSubjects,
   type Subject,
   type Topic,
-  type TopicStatus,
 } from "@/lib/demo-store";
 import { useProfile } from "@/lib/profile";
 import { createAndSolveDoubt } from "@/app/actions/doubts";
@@ -71,7 +64,6 @@ function BentoDashboardContent() {
   // Aggregated Topic Metrics
   const allTopics = useMemo(() => subjects.flatMap((s) => s.topics || []), [subjects]);
   const doneTopics = useMemo(() => allTopics.filter((t) => t.status === "done"), [allTopics]);
-  const inProgressTopics = useMemo(() => allTopics.filter((t) => t.status === "in_progress"), [allTopics]);
   const weakTopics = useMemo(() => allTopics.filter((t) => t.weak), [allTopics]);
 
   const avgProgress = useMemo(() => {

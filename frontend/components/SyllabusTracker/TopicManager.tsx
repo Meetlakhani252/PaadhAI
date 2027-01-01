@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Topic } from "@/types";
 import {
   getTopicsBySubject,
@@ -19,18 +19,18 @@ export default function TopicManager({ subjectId, onTopicsUpdated }: TopicManage
   const [topics, setTopics] = useState<Topic[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchTopics = async () => {
+  const fetchTopics = useCallback(async () => {
     try {
       const data = await getTopicsBySubject(subjectId);
       setTopics(data);
     } catch (err: any) {
       console.error("Failed to fetch topics:", err);
     }
-  };
+  }, [subjectId]);
 
   useEffect(() => {
     fetchTopics();
-  }, [subjectId]);
+  }, [fetchTopics]);
 
   async function handleStatusChange(topicId: string, newStatus: Topic["status"]) {
     const previousTopics = [...topics];

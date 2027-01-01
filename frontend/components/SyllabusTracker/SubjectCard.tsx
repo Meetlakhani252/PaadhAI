@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import dynamic from "next/dynamic";
 import { Subject, Topic } from "@/types";
 import { getTopicsBySubject } from "@/app/actions/topics";
@@ -42,18 +42,18 @@ export default function SubjectCard({ subject, onRefresh }: SubjectCardProps) {
   const [editLoading, setEditLoading] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  useEffect(() => {
-    fetchTopics();
-  }, [subject.id]);
-
-  async function fetchTopics() {
+  const fetchTopics = useCallback(async () => {
     try {
       const data = await getTopicsBySubject(subject.id);
       setTopics(data);
     } catch (err) {
       console.error("Failed to load topics:", err);
     }
-  }
+  }, [subject.id]);
+
+  useEffect(() => {
+    fetchTopics();
+  }, [fetchTopics]);
 
   const calculateProgress = () => {
     if (topics.length === 0) return { percentage: 0, count: "0 of 0" };

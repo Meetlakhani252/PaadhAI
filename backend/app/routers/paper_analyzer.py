@@ -1,68 +1,82 @@
-from fastapi import APIRouter, HTTPException
-from app.models.schemas import PaperAnalyzeRequest, PaperAnalyzeResponse, ExtractedQuestion
-from app.config import settings
-import httpx
 import json
+import logging
+from typing import Any, Dict, List
+from fastapi import APIRouter, Depends, HTTPException
+from app.models.schemas import ExtractedQuestion, PaperAnalyzeRequest, PaperAnalyzeResponse
+from app.services.llm_service import build_paper_analyze_prompt, generate_content
+from app.utils.auth import get_authenticated_user_id
+from app.utils.rate_limiter import check_rate_limit
 
+logger = logging.getLogger("paper_analyzer")
 router = APIRouter()
 
+PAPER_ANALYZE_RESPONSE_SCHEMA: Dict[str, Any] = {
+    "type": "ARRAY",
+    "items": {
+        "type": "OBJECT",
+        "properties": {
+            "question_text": {"type": "STRING"},
+            "topic": {"type": "STRING"},
+        },
+        "required": ["question_text", "topic"],
+    },
+}
+
+
 @router.post("/analyze", response_model=PaperAnalyzeResponse)
-async def analyze_paper(payload: PaperAnalyzeRequest):
-    api_key = settings.GEMINI_API_KEY
-    if not api_key:
-        raise HTTPException(status_code=500, detail="Gemini API key is not configured.")
+async def analyze_paper(
+    payload: PaperAnalyzeRequest,
+    user_id: str = Depends(get_authenticated_user_id),
+):
+    await check_rate_limit(user_id=user_id, scope="papers")
+    prompt = build_paper_analyze_prompt(payload.syllabus_topics)
 
-    topics_prompt = f"Syllabus topics to match against: {payload.syllabus_topics}" if payload.syllabus_topics else "Extract and categorize into concise topic names."
-    prompt = f"""You are an examination question paper analyzer.
-{topics_prompt}
-
-Extract each individual question from the paper.
-Classify each question under the most appropriate syllabus topic.
-Respond ONLY with a JSON array of objects with keys:
-- "question_text": string
-- "topic": string"""
-
-    parts = []
+    parts: List[Dict[str, Any]] = []
     if payload.pdf_base64:
         parts.append({
             "inline_data": {
                 "mime_type": "application/pdf",
-                "data": payload.pdf_base64
+                "data": payload.pdf_base64,
             }
         })
     if payload.paper_text:
         parts.append({"text": f"Paper Content:\n{payload.paper_text}"})
-
     parts.append({"text": prompt})
 
-    body = {
-        "generationConfig": {"responseMimeType": "application/json"},
-        "contents": [{"parts": parts}]
-    }
-
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:generateContent?key={api_key}"
-
     try:
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            resp = await client.post(url, json=body)
-            resp.raise_for_status()
-            data = resp.json()
-            raw_text = data.get("candidates", [])[0].get("content", {}).get("parts", [])[0].get("text", "[]")
-            extracted = json.loads(raw_text)
+        data = await generate_content(
+            parts,
+            response_mime_type="application/json",
+            response_schema=PAPER_ANALYZE_RESPONSE_SCHEMA,
+            timeout=60.0,
+        )
+        candidates = data.get("candidates", [])
+        raw_text = (
+            candidates[0].get("content", {}).get("parts", [{}])[0].get("text", "[]")
+            if candidates
+            else "[]"
+        )
+        extracted = json.loads(raw_text)
+        if not isinstance(extracted, list):
+            extracted = []
 
-            questions = [
-                ExtractedQuestion(
-                    question_text=q.get("question_text", ""),
-                    topic=q.get("topic", "General")
-                )
-                for q in extracted if q.get("question_text")
-            ]
-
-            topics_set = list({q.topic for q in questions})
-            return PaperAnalyzeResponse(
-                questions=questions,
-                total_extracted=len(questions),
-                matched_topics=topics_set
+        questions = [
+            ExtractedQuestion(
+                question_text=str(q.get("question_text", "")).strip(),
+                topic=str(q.get("topic", "General")).strip() or "General",
             )
+            for q in extracted
+            if isinstance(q, dict) and str(q.get("question_text", "")).strip()
+        ]
+
+        topics_set = list({q.topic for q in questions})
+        return PaperAnalyzeResponse(
+            questions=questions,
+            total_extracted=len(questions),
+            matched_topics=topics_set,
+        )
+    except HTTPException:
+        raise
     except Exception as e:
+        logger.error("Paper analysis error: %s", e)
         raise HTTPException(status_code=500, detail=f"Paper analysis error: {str(e)}")

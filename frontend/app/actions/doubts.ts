@@ -86,7 +86,7 @@ export async function createAndSolveDoubt(data: {
   mimeType?: string;
   enableWebSearch?: boolean;
 }): Promise<DoubtItem> {
-  const { userId } = await auth();
+  const { userId, getToken } = await auth();
   if (!userId) {
     throw new Error("Unauthorized");
   }
@@ -96,122 +96,57 @@ export async function createAndSolveDoubt(data: {
     throw new Error(`Daily AI limit reached (${limit}/${limit} doubts). Please try again tomorrow.`);
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error("GEMINI_API_KEY is not configured on the server.");
-  }
-
-  const parts: any[] = [];
-  if (data.imageBase64) {
-    parts.push({
-      inline_data: {
-        mime_type: data.mimeType || "image/jpeg",
-        data: data.imageBase64,
-      },
-    });
-  }
-
   const userQuery = data.questionText.trim()
     ? data.questionText
     : "Please solve and explain the question or concept shown in the image step-by-step.";
 
-  parts.push({ text: userQuery });
-
-  const systemInstruction = `You are an expert college tutor and academic researcher on PaadhAI.
-When solving this student's doubt:
-1. Explain the underlying conceptual foundation clearly and thoroughly.
-2. If the user asks about contemporary topics, latest tools, documentation, or current exam trends, synthesize verified real-time information from Google Search.
-3. For mathematical, technical, or programming problems, provide a rigorous step-by-step solution or derivation with clear code blocks.
-4. Highlight key formulas, definitions, and high-frequency exam principles.
-5. Conclude with a concise 'Key Takeaway' summary.
-Format equations, lists, and code clearly using clean markdown.`;
-
-  const useSearch = data.enableWebSearch !== false;
-  const candidateModels = [
-    process.env.GEMINI_MODEL || "gemini-3.8-flash",
-    "gemini-3.8-flash",
-    "gemini-3.6-flash",
-    "gemini-3.5-flash",
-    "gemini-flash-lite-latest",
-  ].filter((m, i, arr) => arr.indexOf(m) === i && m !== "gemini-2.5-flash");
-
-  let result: any = null;
-  let lastErrorMsg = "";
-
-  for (const model of candidateModels) {
-    // Attempt with search first if requested, and automatically fallback without search
-    // if search grounding triggers 429 quota exhaustion or rejection
-    const searchOptions = useSearch ? [true, false] : [false];
-
-    for (const searchEnabled of searchOptions) {
-      const payload: any = {
-        system_instruction: {
-          parts: [{ text: systemInstruction }],
-        },
-        contents: [{ parts }],
-      };
-
-      if (searchEnabled) {
-        payload.tools = [{ google_search: {} }];
-      }
-
-      try {
-        const response = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          }
-        );
-
-        if (response.ok) {
-          result = await response.json();
-          break;
-        } else {
-          const errText = await response.text();
-          lastErrorMsg = `Model ${model} (search: ${searchEnabled}) failed with status ${response.status}: ${errText}`;
-          console.warn(lastErrorMsg);
-        }
-      } catch (networkErr: any) {
-        lastErrorMsg = networkErr?.message || "Network request failed";
-        console.warn(`Request failed for model ${model}:`, lastErrorMsg);
-      }
-    }
-
-    if (result) {
-      break;
-    }
+  let backendBase = (
+    process.env.BACKEND_API_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    process.env.NEXT_PUBLIC_API_BASE_URL ||
+    "http://127.0.0.1:8000"
+  )
+    .trim()
+    .replace(/\/$/, "");
+  if (backendBase && !/^https?:\/\//i.test(backendBase)) {
+    const isLocal = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(backendBase);
+    backendBase = `${isLocal ? "http" : "https"}://${backendBase}`;
   }
 
-  if (!result) {
-    console.error("All Gemini model attempts failed:", lastErrorMsg);
+  const token = await getToken();
+  const response = await fetch(`${backendBase}/doubts/solve`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      "X-User-Id": userId,
+    },
+    body: JSON.stringify({
+      subject_id: data.subjectId,
+      question_text: userQuery,
+      image_base64: data.imageBase64 ?? null,
+      mime_type: data.mimeType || "image/jpeg",
+      enable_web_search: data.enableWebSearch !== false,
+    }),
+  });
+
+  if (!response.ok) {
+    const errBody = await response.text();
+    console.error("FastAPI /doubts/solve failed:", response.status, errBody);
     throw new Error("AI Tutor is currently busy. Please try again in a few moments.");
   }
-  const candidate = result.candidates?.[0];
-  const answerText =
-    candidate?.content?.parts
-      ?.map((p: any) => p.text)
-      .filter(Boolean)
-      .join("\n") || "No explanation could be generated.";
 
-  // Extract Google Grounding Sources (RAG Citations)
-  const sources: GroundingSource[] = [];
-  const groundingMeta = candidate?.grounding_metadata || candidate?.groundingMetadata || {};
-  const chunks = groundingMeta.grounding_chunks || groundingMeta.groundingChunks || [];
+  const solved = (await response.json()) as {
+    answer_text: string;
+    sources?: GroundingSource[];
+    web_search_used?: boolean;
+  };
 
-  for (const chunk of chunks) {
-    const web = chunk.web || {};
-    const uri = web.uri || web.url;
-    const title = web.title || uri;
-    if (uri && title) {
-      sources.push({ title, url: uri });
-    }
-  }
-
-  // De-duplicate sources
-  const uniqueSources = Array.from(new Map(sources.map((s) => [s.url, s])).values());
-  const webSearchUsed = uniqueSources.length > 0;
+  const answerText = solved.answer_text || "No explanation could be generated.";
+  const uniqueSources: GroundingSource[] = Array.from(
+    new Map((solved.sources || []).map((s) => [s.url, s])).values()
+  );
+  const webSearchUsed = Boolean(solved.web_search_used) || uniqueSources.length > 0;
 
   // Append serializable metadata tag into DB row for seamless recovery
   let dbStoredAnswer = answerText;

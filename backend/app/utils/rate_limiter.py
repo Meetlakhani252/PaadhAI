@@ -1,33 +1,75 @@
-import time
-from collections import defaultdict
-from typing import Dict, List, Optional
+from typing import Optional
 from fastapi import HTTPException, status
 from app.config import settings
+from app.database import get_db_pool
 
-# In-memory sliding window rate limiter: user_id -> list of unix timestamps
-_user_request_history: Dict[str, List[float]] = defaultdict(list)
 
-def check_tutor_rate_limit(user_id: str) -> None:
-    """Enforces per-user rate limiting on tutor requests within a 1-hour rolling window."""
-    limit = settings.TUTOR_RATE_LIMIT_PER_HOUR
-    window_seconds = 3600.0  # 1 hour
-    now = time.time()
+async def check_rate_limit(
+    user_id: str,
+    scope: str = "tutor",
+    limit: Optional[int] = None,
+    window_seconds: int = 3600,
+) -> int:
+    """
+    Atomically increments and checks the per-user, per-scope rate limit in Postgres.
+    Safe across restarts and multiple worker processes via INSERT ... ON CONFLICT DO UPDATE.
+    Returns the updated request count for the current window.
+    """
+    effective_limit = limit if limit is not None else (
+        settings.TUTOR_RATE_LIMIT_PER_HOUR if scope == "tutor" else settings.LLM_RATE_LIMIT_PER_HOUR
+    )
 
-    # Filter out timestamps outside the current 1-hour window
-    valid_timestamps = [t for t in _user_request_history[user_id] if t > now - window_seconds]
-    _user_request_history[user_id] = valid_timestamps
-
-    if len(valid_timestamps) >= limit:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"Rate limit exceeded: You have reached the maximum of {limit} requests per hour for PaadhAI Tutor."
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        count = await conn.fetchval(
+            """
+            INSERT INTO rate_limits (scope, user_id, window_start, request_count)
+            VALUES (
+                $1,
+                $2,
+                to_timestamp(floor(extract(epoch from now()) / $3) * $3),
+                1
+            )
+            ON CONFLICT (scope, user_id, window_start)
+            DO UPDATE SET request_count = rate_limits.request_count + 1
+            RETURNING request_count
+            """,
+            scope,
+            user_id,
+            float(window_seconds),
         )
 
-    _user_request_history[user_id].append(now)
+    if int(count) > effective_limit:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Rate limit exceeded: You have reached the maximum of {effective_limit} requests per hour for {scope}.",
+        )
 
-def reset_rate_limit(user_id: Optional[str] = None) -> None:
-    """Reset rate limit history for testing."""
-    if user_id:
-        _user_request_history.pop(user_id, None)
-    else:
-        _user_request_history.clear()
+    return int(count)
+
+
+async def check_tutor_rate_limit(user_id: str) -> int:
+    """Enforces per-user rate limiting on tutor requests within a 1-hour rolling bucket."""
+    return await check_rate_limit(
+        user_id=user_id,
+        scope="tutor",
+        limit=settings.TUTOR_RATE_LIMIT_PER_HOUR,
+    )
+
+
+async def reset_rate_limit(user_id: Optional[str] = None, scope: Optional[str] = None) -> None:
+    """Clear rate limit rows in Postgres (intended for tests)."""
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        if user_id is None and scope is None:
+            await conn.execute("DELETE FROM rate_limits")
+        elif user_id is not None and scope is not None:
+            await conn.execute(
+                "DELETE FROM rate_limits WHERE user_id = $1 AND scope = $2",
+                user_id,
+                scope,
+            )
+        elif user_id is not None:
+            await conn.execute("DELETE FROM rate_limits WHERE user_id = $1", user_id)
+        else:
+            await conn.execute("DELETE FROM rate_limits WHERE scope = $1", scope)
