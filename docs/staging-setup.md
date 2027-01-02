@@ -5,7 +5,7 @@ This guide sets up an isolated `staging` environment for PaadhAI using a separat
 ## 1. Neon Database Branch (`staging`)
 
 1. In the **Neon Console**, create a new branch named `staging` from `main`.
-2. Run all migrations (`migrations/001_phase1_rls.sql`, `002_phase2_indexes.sql`, `003_phase3_soft_delete.sql`) against the `staging` branch if not already present from `main`.
+2. Run all migrations (`migrations/001_phase1_rls.sql`, `002_phase2_indexes.sql`, `003_phase3_soft_delete.sql`, `004_rag_chunking_hybrid_and_check_state.sql`, `005_rate_limits.sql`) against the `staging` branch if not already present from `main`.
 3. Copy the **pooled** (`-pooler`) connection string for the non-owner `paadhai_app` role on the `staging` branch:
    `postgresql://paadhai_app:<password>@ep-<staging-endpoint>-pooler.<region>.aws.neon.tech/neondb?sslmode=require`
 
